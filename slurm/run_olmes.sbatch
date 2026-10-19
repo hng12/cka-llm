@@ -1,0 +1,25 @@
+#!/bin/bash
+# OLMES benchmarks for one model in configs/models/registry.yaml; arguments go to
+# scripts/run_olmes.py. Submit from the repo root:
+#   sbatch slurm/run_olmes.sbatch base                    # all suite groups
+#   sbatch slurm/run_olmes.sbatch sft --group mc
+#   sbatch slurm/run_olmes.sbatch base --group mc --full
+# Finished suites are skipped, so resubmitting the same command resumes a run.
+#SBATCH --job-name=olmes
+#SBATCH --partition=gpu_h100
+#SBATCH --gpus=h100:1   # one GPU type for every model: kernels differ across hardware
+#SBATCH --cpus-per-task=8
+#SBATCH --mem=64G
+#SBATCH --time=12:00:00
+#SBATCH --output=logs/%x-%j.out
+
+set -eo pipefail
+cd "$SLURM_SUBMIT_DIR"
+# Jobs submitted from the Claude Code container inherit its environment.
+unset LD_LIBRARY_PATH container $(compgen -v | grep -E '^(APPTAINER|SINGULARITY)_') || true
+
+source envs/olmes/activate.sh
+# Weights and all eval data are pre-cached (download_model.py, prepare_olmes_data.py).
+export HF_HUB_OFFLINE=1 HF_DATASETS_OFFLINE=1 TOKENIZERS_PARALLELISM=false
+nvidia-smi --query-gpu=name,memory.total,driver_version --format=csv
+python -W ignore scripts/run_olmes.py "$@"

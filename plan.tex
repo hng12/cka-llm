@@ -1,0 +1,169 @@
+\documentclass[11pt,letterpaper]{article}
+
+
+
+\usepackage[margin=0.8in]{geometry}
+
+\usepackage[T1]{fontenc}
+
+\usepackage{lmodern}
+
+\usepackage{microtype}
+
+\usepackage{amsmath,amssymb}
+
+\usepackage[numbers,sort&compress]{natbib}
+
+\usepackage[hidelinks]{hyperref}
+
+\usepackage{titlesec}
+
+
+
+\setlength{\parindent}{0pt}
+
+\setlength{\parskip}{4pt}
+
+\titleformat{\section}{\normalsize\bfseries}{}{0pt}{}
+
+\titlespacing*{\section}{0pt}{9pt}{4pt}
+
+\titlespacing*{\paragraph}{0pt}{5pt}{0.5em}
+
+\setlength{\bibsep}{1pt}
+
+\pagestyle{plain}
+
+\raggedbottom
+
+
+
+\newcommand{\fillin}[1]{\textit{[#1]}}
+
+
+
+% FORMAT ONLY: write all substantive proposal text yourself.
+
+% Suggested allocation: 550--700 words of prose, plus concise references.
+
+% The page limit is two pages. Check the compiled file after filling it in;
+
+% the template cannot guarantee a page count for arbitrary inserted text.
+
+% Keep the bibliography file in the same folder as this .tex file.
+
+
+
+\begin{document}
+
+
+
+\begin{center}
+
+{\large\bfseries Gram Anchoring and CKA for LLM Post-Training}\par
+
+\vspace{5pt}
+
+Henry Ng \; (\texttt{[wn94]}); \; Ethan Hao \; (\texttt{[eh764]})\par
+
+% Add every other team member's name and netID here, if applicable.
+
+{\small CPSC 4880 --- Final Project Proposal}
+
+\end{center}
+
+\vspace{-5pt}
+
+
+
+\section*{Project description}
+
+Most post-training methods adapt a pretrained language model to following instructions. In the process of doing so, however, these models are prone to eroding away learned general capabilities and internal representations from pretraining. Recent work on CKA(Centered Kernel Alignment)-based, quantization-aware distillation (arXiv 2606.05682) shows including matching a teacher's layerwise internal representations geometries in addition to output logits can recover accuracy. As a natural progression, we propose applying the loss directly during post-training. Our project will test whether or not applying CKA-based loss towards regularizing a model's internal representation geometry during post-training reduces loss of general capability relative to  SFT and to other standard anchoring methods.
+
+
+
+\section*{General motivation/Related work, limitations, and gap}
+
+CKA is a mathematical framework and metric used to measure similarity between the internal representations of different neural networks. Though it was originally applied in computer vision to compare similarity in representations of images, recent work has shown potential for text through LLMs. For example, it has been used in distillation loss (Jung et al., 2023; RCKA, IJCAI 2024) and LLM fine-tuning (TRepLiNa, 2025). Representation drift is a common diagnostic for forgetting in AI models. Other relevant work includes DINOv3, which used the Gram matrix (same tool used in CKA) to prevent dense-feature degradation over long training.
+
+
+
+However, gaps in the literature exist, especially in direct post training. The most related work is Tu et al., 2026, which evaluated CKA-QAD for only recovery for a quantized student model. The little existing work that leverages CKA as a post-training method never applies it for more than a single layer in the original granularity. The authors of this paper hope to push exactly this scope, testing whether or not anchoring to the pretrained model with CKA reaches new frontiers balancing capability/representation retention and learning new tasks compared against other, simpler regularizers.
+
+
+
+\section{Proposed methods and execution plan}
+
+\subsection{Overview of CKA and Gram Matrices}
+Gram anchoring works by encouraging a student model to preserve the pairwise relationships between hidden representations, rather than requiring individual output vectors to remain identical to a teacher's (like other post-training methods usually would).
+At each selected layer $\ell$, let $\bar H_S^\ell$ and $\bar H_T^\ell$
+contain hidden states at corresponding token positions, independently
+centred across those positions. Define their Gram matrices as
+\[
+K_S^\ell = \bar H_S^\ell(\bar H_S^\ell)^\top,
+\qquad
+K_T^\ell = \bar H_T^\ell(\bar H_T^\ell)^\top.
+\]
+Linear CKA measures their normalized alignment:
+\[
+\operatorname{CKA}_{\ell}
+=
+\frac{\langle K_S^\ell,K_T^\ell\rangle_F}
+     {\|K_S^\ell\|_F\,\|K_T^\ell\|_F}.
+\]
+For non-zero Gram matrices,
+\[
+1-\operatorname{CKA}_{\ell}
+=
+\frac12
+\left\|
+\frac{K_S^\ell}{\|K_S^\ell\|_F}
+-
+\frac{K_T^\ell}{\|K_T^\ell\|_F}
+\right\|_F^2.
+\]
+Therefore, minimising $1-\operatorname{CKA}$ is exactly a centred,
+normalised form of Gram matching.
+We apply CKA-based anchoring during supervised post-training by
+initializing an OLMo-2-0425-1B student from the base checkpoint and
+training it against a frozen copy of that checkpoint.
+Our objective is
+\[
+\mathcal L
+=
+\mathcal L_{\mathrm{CE}}
++
+\frac{\lambda}{|\mathcal S|}
+\sum_{\ell\in\mathcal S}
+\left(1-\operatorname{CKA}_{\ell}\right),
+\]
+averaged over training examples, where $\mathcal S$ denotes the selected
+layers and $\lambda$ controls the anchoring strength.
+Cross-entropy supplies the task learning signal, while the CKA
+penalty discourages changes to the reference model's normalised
+relational structure.
+We will test whether this constraint improves retention of pretrained
+capabilities at comparable training steps.
+
+\subsection{Methodology}
+
+We plan to use OLMo 2 1B for our study. The model's base checkpoint, SFT mixture (Tulu-3 OLMo-2), and post-training code are public. The student is initialised from the base model and trained with cross-entropy prediction loss plus a CKA loss against the frozen base teacher model. We will consider investigating several variations of training, including fixed versus dynamically balanced weighting and all layers versus mid layers only. We will also consider different variations of the teacher model, realised by giving it privileged context, or enhancing it through methods like SFT or EMA. We will control variables such as data order, seeds, batch size, step-defined LR schedule, precision, and sequence length.
+
+
+
+\section{Evaluation plan}
+
+
+We will compare performance of the model trained with CKA against models post-trained using other methods, such as plain SFT, KL loss, MSE/cosine hidden-state matching, and LoRA. We will measure retention with OLMES or lm-evaluation-harness on benchmarks such as MMLU, ARC-Challenge, HellaSwag, OpenBookQA, etc. with mean retention benchmark accuracy at the final step as the primary metric. We consider our method successful if it satisfies two conditions. First, its ability to retain old knowledge must outperform both plain SFT and the best simple regularizer by a margin larger than random seed noise. Second, its performance on learning new tasks must remain within a strict, acceptable limit compared to standard methods.
+
+
+
+\section*{AI usage statement}
+
+AI was used for literature review and idea verification.
+
+\bibliography{Gram_Anchoring_References}
+
+
+
+\end{document}

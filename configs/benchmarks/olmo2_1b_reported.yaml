@@ -1,0 +1,38 @@
+# Base-model numbers reported for OLMo 2 1B, which we try to reproduce.
+# Source: "2 OLMo 2 Furious", arXiv:2501.00656v3 (2025-10-08), Appendix B
+# Table 22 (final model) and Table 9 (end of stage 1 vs. after mid-training).
+# Protocol: Appendix A.1 / Table 20 (OLMES; MC tasks scored as the better of
+# the multiple-choice and cloze formulations, except MMLU and held-out MC
+# tasks, which are MC only).
+
+source: https://arxiv.org/abs/2501.00656v3
+
+# paper column -> OLMES task whose primary score the column reports
+columns:
+  MMLU: mmlu:mc::olmes
+  ARC_C: arc_challenge::olmes
+  HSwag: hellaswag::olmes
+  WinoG: winogrande::olmes
+  NQ: naturalqs::olmes
+  DROP: drop::olmes
+  AGIEval: agi_eval_english:1shot::olmes
+  GSM8K: gsm8k::olmes
+  MMLU_Pro: mmlu_pro:mc::none
+  TriviaQA: triviaqa::olmes
+
+# dev benchmarks guided Ai2's development; held-out ones were never consulted
+groups:
+  dev: [MMLU, ARC_C, HSwag, WinoG, NQ, DROP]
+  heldout: [AGIEval, GSM8K, MMLU_Pro, TriviaQA]
+
+reported:
+  final:   # Table 22 / Table 9 "Pretraining & mid-training"
+    {Avg: 43.7, MMLU: 44.3, ARC_C: 51.3, HSwag: 69.5, WinoG: 66.5, NQ: 20.8, DROP: 34.0,
+     AGIEval: 36.3, GSM8K: 43.8, MMLU_Pro: 16.1, TriviaQA: 54.7}
+  stage1:  # Table 9 "Pretraining" (4T tokens, before mid-training)
+    {Avg: 31.9, MMLU: 26.9, ARC_C: 26.1, HSwag: 67.5, WinoG: 67.8, NQ: 16.1, DROP: 25.1,
+     AGIEval: 24.5, GSM8K: 3.3, MMLU_Pro: 11.1, TriviaQA: 50.1}
+
+# |ours - reported| within this many points counts as reproduced. Small
+# differences are expected from hardware, library versions and batching.
+tolerance: 1.0

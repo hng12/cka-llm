@@ -1,0 +1,22 @@
+# OLMES settings shared by every run: the OLMo 2 paper's base-model protocol
+# (arXiv:2501.00656v3, Appendix A.1). Task definitions, few-shot examples,
+# splits and subsampling come from OLMES itself (envs/olmes pins the commit).
+
+# Suites from OLMES's "OLMo 2 eval suite"; jobs run one group at a time.
+groups:
+  mc: [core_9mcqa::olmes, mmlu:mc::olmes]                    # log-prob scoring only
+  gen: [olmo_2_generative::olmes, olmo_2_heldout::olmes]      # greedy generation + MC
+
+# OLMES's own olmo-2-1b-0425 alias sets max_length 4096; raw HF paths would
+# otherwise fall back to 2048 and truncate long few-shot prompts.
+# dtype is left at OLMES's default "auto": each checkpoint's stored dtype
+# (fp32 for the base checkpoints, bf16 for the post-trained ones), as in Ai2's runs.
+model_args:
+  max_length: 4096
+
+# Fixed batch size for every model (identical numerics across models). OLMES's
+# "auto" detection underestimates memory for long multi-choice prompts and
+# OOMed on a 32 GB GPU (AGIEval: 19 GB log-prob tensor); 8 fits an 80 GB H100
+# even at the full 4096-token context with the 100k vocabulary.
+# CPU runs: pass --batch-size 1.
+batch_size: 8

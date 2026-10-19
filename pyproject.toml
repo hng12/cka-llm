@@ -1,0 +1,31 @@
+[project]
+name = "ckallm"
+version = "0.1.0"
+description = "Gram anchoring / CKA regularisation for LLM post-training (CPSC 4880)"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "torch==2.11.0",
+    "transformers>=4.48",
+    "accelerate>=1.0",
+    "datasets>=2.16",
+    "safetensors",
+    "huggingface_hub",
+    "pyyaml",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/ckallm"]
+
+# CUDA 12.8 wheels: the cluster's newest CUDA module is 12.9, so cu130 wheels
+# (PyPI default for torch>=2.12) may exceed the GPU nodes' driver.
+[[tool.uv.index]]
+name = "pytorch-cu128"
+url = "https://download.pytorch.org/whl/cu128"
+explicit = true
+
+[tool.uv.sources]
+torch = { index = "pytorch-cu128" }

@@ -1,0 +1,25 @@
+# Evaluation environment: Ai2's OLMES, the harness used for every number in the
+# OLMo 2 paper. Kept separate from the training env (../../pyproject.toml)
+# because OLMES pins torch<2.9, transformers<5, datasets<4, numpy<2 and
+# lm_eval==0.4.3. Built and shipped as a tarball by envs/olmes/build.sh.
+[project]
+name = "ckallm-eval"
+version = "0.1.0"
+requires-python = ">=3.12,<3.13"
+# setuptools<82: alpaca_eval (imported at OLMES startup) needs pkg_resources,
+# which setuptools 82 removed.
+dependencies = ["ai2-olmes", "pytrec-eval-terrier==0.5.11", "setuptools<82"]
+
+[tool.uv]
+package = false
+# pytrec-eval only ships an sdist, and the cluster container has no C headers to
+# build it. The Terrier fork ships wheels and provides the same `pytrec_eval`
+# module (OLMES imports it at startup; only HELMET tasks actually use it).
+override-dependencies = ["pytrec-eval; sys_platform == 'never'"]
+# OLMES pins numpy<2; pyarrow>=26 needs numpy>=2 but doesn't declare it.
+# pandas<3: datasets 3.6 predates pandas 3's dtype changes.
+constraint-dependencies = ["pyarrow<26", "pandas<3"]
+
+[tool.uv.sources]
+# allenai/olmes main as of 2026-03-24, the version whose task configs we audited.
+ai2-olmes = { git = "https://github.com/allenai/olmes", rev = "5a51f502d463b8cdc4a2dcad7d7096c41ff1197e" }

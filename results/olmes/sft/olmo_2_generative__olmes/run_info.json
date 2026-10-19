@@ -1,0 +1,40 @@
+{
+ "model": "sft",
+ "registry_entry": {
+  "repo": "allenai/OLMo-2-0425-1B-SFT",
+  "revision": "0d85a3d037876ce6ac7d4311d994400fc66ac27f",
+  "role": "baseline",
+  "note": "SFT on tulu-3-sft-olmo-2-mixture-0225 (our SFT data)"
+ },
+ "suite": "olmo_2_generative::olmes",
+ "limit": null,
+ "seed": null,
+ "full": false,
+ "returncode": 0,
+ "command": [
+  "/tmp/cpsc4880_wn94/venv-olmes-1792215689-8301701120/bin/python",
+  "-m",
+  "oe_eval.launch",
+  "--model",
+  "allenai/OLMo-2-0425-1B-SFT",
+  "--revision",
+  "0d85a3d037876ce6ac7d4311d994400fc66ac27f",
+  "--model-args",
+  "{\"max_length\": 4096}",
+  "--task",
+  "olmo_2_generative::olmes",
+  "--output-dir",
+  "/nfs/roberts/project/cpsc4880/cpsc4880_wn94/cka-llm/results/olmes/sft/olmo_2_generative__olmes",
+  "--batch-size",
+  "8",
+  "--gpus",
+  "1"
+ ],
+ "olmes_commit": "5a51f502d463b8cdc4a2dcad7d7096c41ff1197e",
+ "code_commit": "uncommitted",
+ "host": "a1127u09n01.mghpcc.ycrc.yale.edu",
+ "gpu": "NVIDIA H100 80GB HBM3",
+ "slurm_job_id": "29923384",
+ "start": "2026-10-17T23:32:27",
+ "end": "2026-10-17T23:46:01"
+}

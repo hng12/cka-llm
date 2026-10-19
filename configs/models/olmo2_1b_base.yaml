@@ -1,0 +1,26 @@
+# Base checkpoint shared by every run: the student is initialised from it and
+# the frozen CKA teacher / KL reference is a copy of it.
+#
+# Choice: allenai/OLMo-2-0425-1B, branch stage2-ingredient3-step23852-tokens51B,
+# pinned by commit SHA. This is the final step of the full schedule: stage 1
+# (4T tokens, OLMo-mix-1124), then stage 2 mid-training (50B tokens,
+# Dolmino-mix-1124) with the LR annealed to 0.
+#
+# Why not the repo's `main` branch: its weights come from an unrelated training
+# run (median per-tensor cosine 0.000 with every published intermediate
+# checkpoint). The official OLMo-2-0425-1B-SFT, trained on
+# tulu-3-sft-olmo-2-mixture-0225 (our SFT mixture), was fine-tuned from THIS
+# checkpoint: cosine 0.995 here vs 0.000 with `main`. Reproduce with
+# scripts/check_lineage.py. Choosing this branch keeps us in the lineage of
+# the public SFT model and of the published stage1/stage2 intermediates.
+name: allenai/OLMo-2-0425-1B
+branch: stage2-ingredient3-step23852-tokens51B
+revision: f83cd641d4f00954eb25c781e0ac360debb3239e
+
+# Weights are stored in fp32; we train and evaluate in bf16 throughout.
+dtype: bfloat16
+
+# Architecture facts relied on by the CKA code (checked by scripts/smoke_test.py).
+num_layers: 16
+hidden_size: 2048
+max_seq_len: 4096

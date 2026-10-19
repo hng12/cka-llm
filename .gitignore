@@ -1,0 +1,22 @@
+# environment / caches (see env.sh)
+.venv/
+.uv-python/
+.hf_cache/
+__pycache__/
+*.pyc
+
+# large artifacts: keep the folders, not the contents
+data/raw/*
+data/processed/*
+checkpoints/*
+logs/*
+!**/.gitkeep
+
+# OLMES: env tarball (built by envs/olmes/build.sh), eval data caches (built by
+# scripts/prepare_olmes_data.py), per-instance predictions and sample prompts
+# (large/regenerable; metrics and run_info.json are committed)
+envs/olmes/venv-olmes.tar
+data/eval/hf_datasets/
+data/eval/hf_modules/
+results/**/*-predictions.jsonl
+results/**/*-recorded-inputs.jsonl

@@ -1,0 +1,41 @@
+{
+ "model": "base",
+ "registry_entry": {
+  "repo": "allenai/OLMo-2-0425-1B",
+  "revision": "f83cd641d4f00954eb25c781e0ac360debb3239e",
+  "role": "reproduction",
+  "reported": "final",
+  "note": "final base (stage 1 + mid-training); our student init and teacher"
+ },
+ "suite": "olmo_2_heldout::olmes",
+ "limit": null,
+ "seed": null,
+ "full": false,
+ "returncode": 0,
+ "command": [
+  "/tmp/cpsc4880_wn94/venv-olmes-1792215689-8301701120/bin/python",
+  "-m",
+  "oe_eval.launch",
+  "--model",
+  "allenai/OLMo-2-0425-1B",
+  "--revision",
+  "f83cd641d4f00954eb25c781e0ac360debb3239e",
+  "--model-args",
+  "{\"max_length\": 4096}",
+  "--task",
+  "olmo_2_heldout::olmes",
+  "--output-dir",
+  "/nfs/roberts/project/cpsc4880/cpsc4880_wn94/cka-llm/results/olmes/base/olmo_2_heldout__olmes",
+  "--batch-size",
+  "8",
+  "--gpus",
+  "1"
+ ],
+ "olmes_commit": "5a51f502d463b8cdc4a2dcad7d7096c41ff1197e",
+ "code_commit": "uncommitted",
+ "host": "a1127u27n01.mghpcc.ycrc.yale.edu",
+ "gpu": "NVIDIA H100 80GB HBM3",
+ "slurm_job_id": "29923380",
+ "start": "2026-10-17T23:32:34",
+ "end": "2026-10-18T01:02:09"
+}
