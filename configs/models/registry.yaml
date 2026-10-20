@@ -6,7 +6,8 @@
 #   peft:     LoRA adapter dir applied on top of repo/path
 #   role:     reproduction | baseline | ours
 #   reported: key into configs/benchmarks/olmo2_1b_reported.yaml, if the OLMo 2
-#             paper reports this checkpoint
+#             paper reports this checkpoint on the base-model suite
+#   reported_instruct: key into its `instruct` block (post-trained suite)
 
 # --- base model ---------------------------------------------------------------
 base:
@@ -33,11 +34,13 @@ sft:
   repo: allenai/OLMo-2-0425-1B-SFT
   revision: 0d85a3d037876ce6ac7d4311d994400fc66ac27f
   role: baseline
+  reported_instruct: sft
   note: SFT on tulu-3-sft-olmo-2-mixture-0225 (our SFT data)
 dpo:
   repo: allenai/OLMo-2-0425-1B-DPO
   revision: c4b0485961ab24c2433b090f3b922f0913a9290f
   role: baseline
+  reported_instruct: dpo
   note: SFT + DPO on olmo-2-0425-1b-preference-mix
 rlvr1:
   repo: allenai/OLMo-2-0425-1B-RLVR1
@@ -48,6 +51,7 @@ instruct:
   repo: allenai/OLMo-2-0425-1B-Instruct
   revision: 48d788eca847d4d7548f375ad03d3c9312f6139e
   role: baseline
+  reported_instruct: instruct
   note: RLVR1 + GRPO (RLVR) on RLVR-MATH; the released final model
 
 # --- our post-training runs (added as they are trained) -----------------------

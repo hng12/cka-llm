@@ -27,4 +27,6 @@ export PATH="$_olmes_dest/bin:$PATH"
 export HF_HUB_CACHE="$CKA_ROOT/.hf_cache/hub"
 export HF_DATASETS_CACHE="$CKA_ROOT/data/eval/hf_datasets"
 export HF_MODULES_CACHE="$CKA_ROOT/data/eval/hf_modules"
+# IFEval tokenizes with NLTK and would otherwise download data mid-job.
+export NLTK_DATA="$CKA_ROOT/data/eval/nltk_data"
 unset _olmes_here _olmes_tar _olmes_dest _olmes_tmp

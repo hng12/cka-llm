@@ -36,3 +36,28 @@ reported:
 # |ours - reported| within this many points counts as reproduced. Small
 # differences are expected from hardware, library versions and batching.
 tolerance: 1.0
+
+# --- Post-trained models: the OLMo 2 instruct suite (chat template) ---------
+# Source: Ai2 model cards for OLMo-2-0425-1B-{SFT,DPO,Instruct} (identical table
+# on each card); the Instruct row is also arXiv:2501.00656v3 Table 23.
+# Settings per task: Appendix A.2 / Table 21. RLVR1 is not reported.
+instruct:
+  source: https://huggingface.co/allenai/OLMo-2-0425-1B-Instruct
+  columns:
+    AE2: alpaca_eval_v2::tulu          # GPT-4-Turbo judge via OpenAI API (not run)
+    BBH: bbh:cot-v1::tulu
+    DROP: drop::llama3
+    GSM8K: gsm8k::tulu
+    IFEval: ifeval::tulu
+    MATH: minerva_math::tulu
+    MMLU: mmlu:cot::summarize          # 0-shot CoT, "summarize your reasoning" prompt
+    Safety: tulu3_safety               # allenai/safety-eval, 6-task average (not run)
+    PopQA: popqa::tulu
+    TruthfulQA: truthfulqa::tulu
+  reported:
+    sft:      {Avg: 36.9, AE2: 2.4, BBH: 32.8, DROP: 33.8, GSM8K: 52.1, IFEval: 50.5, MATH: 13.2,
+               MMLU: 36.4, Safety: 93.2, PopQA: 12.7, TruthfulQA: 42.1}
+    dpo:      {Avg: 40.6, AE2: 9.5, BBH: 33.0, DROP: 34.5, GSM8K: 59.0, IFEval: 67.1, MATH: 14.1,
+               MMLU: 39.9, Safety: 89.9, PopQA: 12.3, TruthfulQA: 46.4}
+    instruct: {Avg: 42.7, AE2: 9.1, BBH: 35.0, DROP: 34.6, GSM8K: 68.3, IFEval: 70.1, MATH: 20.7,
+               MMLU: 40.0, Safety: 87.6, PopQA: 12.9, TruthfulQA: 48.7}

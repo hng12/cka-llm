@@ -6,6 +6,13 @@
 groups:
   mc: [core_9mcqa::olmes, mmlu:mc::olmes]                    # log-prob scoring only
   gen: [olmo_2_generative::olmes, olmo_2_heldout::olmes]      # greedy generation + MC
+  # The paper's post-trained ("instruct") evaluation, Appendix A.2 / Table 21:
+  # chat template, CoT where listed. Only for models with a chat template.
+  # AlpacaEval 2 (OpenAI judge) and Tulu 3 Safety (allenai/safety-eval) are not
+  # included; see results/RESULTS.md.
+  instruct: [bbh:cot-v1::tulu, drop::llama3, gsm8k::tulu, ifeval::tulu,
+             minerva_math::tulu, mmlu:cot::summarize, popqa::tulu, truthfulqa::tulu]
+default_groups: [gen, mc]   # the base-model protocol; `instruct` is opt-in
 
 # OLMES's own olmo-2-1b-0425 alias sets max_length 4096; raw HF paths would
 # otherwise fall back to 2048 and truncate long few-shot prompts.
@@ -20,3 +27,8 @@ model_args:
 # even at the full 4096-token context with the 100k vocabulary.
 # CPU runs: pass --batch-size 1.
 batch_size: 8
+# Long chain-of-thought generation (instruct suite) at batch 8 would take ~13 h
+# per model; a 1.5B model's KV cache is small, and generations were identical
+# across batch sizes in our base-suite check (results/RESULTS.md §4.2).
+group_batch_size:
+  instruct: 16

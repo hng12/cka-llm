@@ -18,5 +18,6 @@ logs/*
 envs/olmes/venv-olmes.tar
 data/eval/hf_datasets/
 data/eval/hf_modules/
+data/eval/nltk_data/
 results/**/*-predictions.jsonl
 results/**/*-recorded-inputs.jsonl
