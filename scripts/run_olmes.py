@@ -84,7 +84,8 @@ def main():
         out.mkdir(parents=True, exist_ok=True)
         cmd = [sys.executable, "-m", "oe_eval.launch",
                *launch_args(args.model, suite, out, limit=10**9 if args.full else args.limit, seed=args.seed,
-                            batch_size=args.batch_size or cfg.get("group_batch_size", {}).get(group_of.get(suite)),
+                            batch_size=(args.batch_size or cfg.get("task_batch_size", {}).get(suite)
+                                        or cfg.get("group_batch_size", {}).get(group_of.get(suite))),
                             gpus=1 if gpu else 0)]
         print(" ".join(cmd), flush=True)
         start = datetime.datetime.now()

@@ -32,3 +32,10 @@ batch_size: 8
 # across batch sizes in our base-suite check (results/RESULTS.md §4.2).
 group_batch_size:
   instruct: 16
+# OLMES's HF generation keeps full-vocabulary scores for every generated token
+# (batch x generated length x 100k vocab), so long generations need smaller
+# batches: IFEval (2048 tokens) OOMed an 80 GB H100 at batch 16. Keep
+# batch x max_gen_toks at BBH's 16 x 512, which fits.
+task_batch_size:
+  ifeval::tulu: 4          # max_gen_toks 2048
+  minerva_math::tulu: 8    # max_gen_toks 1024
