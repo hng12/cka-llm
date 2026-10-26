@@ -1,0 +1,7 @@
+# LoRA + CKA: the teacher is the student with adapters disabled (the exact
+# base weights, no extra model in memory).
+inherit: lora.yaml
+teacher: {type: adapter_disabled}
+losses:
+  - {type: ce}
+  - {type: cka, weight: 0.1, layers: all, positions: all, granularity: sequence}

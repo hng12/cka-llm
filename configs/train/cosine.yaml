@@ -1,0 +1,6 @@
+# SFT + cosine distance between student and frozen-base hidden states.
+inherit: _base.yaml
+teacher: {type: frozen}
+losses:
+  - {type: ce}
+  - {type: cosine, weight: 0.1, layers: all, positions: all}

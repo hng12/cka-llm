@@ -1,0 +1,5 @@
+# 2,000-conversation slice of the SFT mixture for pipeline and smoke tests.
+inherit: tulu3_sft.yaml
+name: tulu3_sft_smoke
+select: {num_examples: 2000, seed: 0}
+val_examples: 200

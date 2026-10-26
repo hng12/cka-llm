@@ -1,0 +1,6 @@
+# SFT + MSE between student and frozen-base hidden states (simple representation anchor).
+inherit: _base.yaml
+teacher: {type: frozen}
+losses:
+  - {type: ce}
+  - {type: mse, weight: 0.1, layers: all, positions: all, normalize: teacher_rms}

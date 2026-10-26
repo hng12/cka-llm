@@ -1,0 +1,3 @@
+# CKA variant: the teacher is an exponential moving average of the student.
+inherit: cka.yaml
+teacher: {type: ema, decay: 0.999}

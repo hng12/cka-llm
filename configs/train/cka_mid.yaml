@@ -1,0 +1,5 @@
+# CKA variant: anchor only the middle third of the blocks.
+inherit: cka.yaml
+losses:
+  - {type: ce}
+  - {type: cka, weight: 0.1, layers: mid, positions: all, granularity: sequence}

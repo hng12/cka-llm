@@ -1,0 +1,8 @@
+# LoRA SFT: low-rank adapters on every linear layer, base weights frozen.
+inherit: _base.yaml
+model:
+  adapter: {type: lora, r: 16, alpha: 32, dropout: 0.0}
+optim:
+  lr: 2.0e-4            # LoRA usually needs a ~10x larger learning rate
+losses:
+  - {type: ce}

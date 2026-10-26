@@ -1,0 +1,18 @@
+# Ai2's SFT mixture for OLMo 2: the data behind allenai/OLMo-2-0425-1B-SFT
+# (866,138 conversations; id / messages / source columns). Build with
+#   python scripts/prepare_data.py configs/data/tulu3_sft.yaml
+name: tulu3_sft
+source:
+  type: hf
+  path: allenai/tulu-3-sft-olmo-2-mixture-0225
+  revision: d91a0785ade02942520280fb484866fce41e448f
+  split: train
+format:
+  type: chat
+  messages_field: messages
+  chat_template: configs/chat_templates/tulu.jinja   # verbatim from OLMo-2-0425-1B-SFT
+  train_on: assistant                                 # loss on assistant turns (open-instruct)
+max_length: 4096      # OLMo 2's context length
+too_long: truncate
+val_examples: 2000
+# select: {num_examples: 100000, seed: 0}            # fixed subset for method comparisons

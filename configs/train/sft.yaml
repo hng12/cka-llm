@@ -1,0 +1,4 @@
+# Plain SFT: next-token cross-entropy only (the plan's main baseline).
+inherit: _base.yaml
+losses:
+  - {type: ce}

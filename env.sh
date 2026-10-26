@@ -4,7 +4,7 @@
 
 export CKA_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
-module load uv/0.11.16 >/dev/null 2>&1 || true   # absent on some GPU nodes; only needed to build envs
+module load uv >/dev/null 2>&1 || true   # cluster default version; absent on some GPU nodes, only needed to build envs
 
 # uv: interpreter + venv live in the project; the package cache is disposable
 # node-local scratch, so copy (not hardlink) out of it.

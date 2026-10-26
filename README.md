@@ -10,23 +10,29 @@ reproduction and retention across Ai2's post-training stages).
 configs/
   models/olmo2_1b_base.yaml     pinned base checkpoint used for training (repo, SHA, dtype, arch)
   models/registry.yaml          every model we benchmark, pinned by commit SHA
+  data/*.yaml                   training datasets (source, format, length, subset, split)
+  train/*.yaml                  training runs: _base.yaml (all defaults) + one file per method
+  chat_templates/tulu.jinja     Ai2's SFT chat template, verbatim
   benchmarks/olmes.yaml         OLMES suites and settings (OLMo 2 paper protocol)
-  benchmarks/olmo2_1b_reported.yaml  the paper's OLMo 2 1B numbers we reproduce
+  benchmarks/olmo2_1b_reported.yaml  Ai2's reported OLMo 2 1B numbers we reproduce
 envs/olmes/                     separate OLMES eval environment (pyproject, uv.lock,
                                 build.sh -> venv-olmes.tar, activate.sh)
 src/ckallm/                     importable package (installed editable by `uv sync`)
-  paths.py                      repo-relative locations used everywhere
-  models/                       load the base checkpoint as student or frozen teacher
+  config.py, registry.py        YAML configs (inherit + overrides); name -> class registries
+  data/                         sources -> formats -> cached tokenised splits -> batch streams
+  models/                       model specs, LoRA adapters, teachers, shared forward pass
+  losses/                       ce, kl, mse, cosine, cka + loss weighting (fixed, ema_ratio)
+  training/trainer.py           the training loop
   benchmarks/olmes.py           OLMES launch commands and score parsing
-  data/                         SFT mixture loading/tokenisation (next)
-scripts/                        entry points (download_model, run_olmes, compare_olmes,
-                                prepare_olmes_data, smoke_test, check_lineage, verify_venv)
-slurm/run_olmes.sbatch          GPU benchmark job (H100, offline)
-data/eval/                      OLMES eval data: olmes_manifest.json (committed),
-                                hf_datasets/ hf_modules/ caches (git-ignored)
-data/raw, data/processed        training datasets (contents git-ignored)
-checkpoints/                    post-trained models, one dir per run (git-ignored)
-results/olmes/<model>/<suite>/  OLMES metrics + run_info.json (predictions git-ignored)
+scripts/                        entry points: prepare_data, train, register_checkpoint,
+                                run_olmes, compare_olmes, download_model, prepare_olmes_data, ...
+slurm/                          train.sbatch (H200), prepare_data.sbatch (CPU),
+                                run_olmes.sbatch (H100)
+tests/                          pytest suite (CPU, tiny random OLMo 2): `pytest`
+data/eval/                      OLMES eval data manifests (+ git-ignored caches)
+data/processed/                 tokenised training datasets (git-ignored)
+checkpoints/<run>/              training runs: config, metrics.jsonl, checkpoints/, final/ (git-ignored)
+results/                        RESULTS.md and OLMES metrics (predictions git-ignored)
 logs/                           Slurm logs (git-ignored)
 ```
 
@@ -167,3 +173,81 @@ suites reference tasks that don't exist, so `--full` lifts the instance cap
 instead. Seed variance for method
 comparisons comes from training seeds: each method gets ≥3, each evaluated
 once.
+
+## Training
+
+Every run is one YAML config. `configs/train/_base.yaml` documents each key
+and its default, and method configs override only what differs, so data
+order, batch, schedule, precision and sequence length stay identical across
+methods.
+
+| config | method |
+|---|---|
+| `sft.yaml` | plain SFT (cross-entropy) |
+| `kl.yaml` | + KL to the frozen base |
+| `mse.yaml`, `cosine.yaml` | + hidden-state matching to the frozen base |
+| `lora.yaml` | LoRA SFT |
+| `cka.yaml` | + (1 − linear CKA) to the frozen base, all layers (our method) |
+| `cka_mid.yaml`, `cka_dynamic.yaml`, `cka_ema.yaml`, `lora_cka.yaml` | CKA variants: mid layers only, dynamically balanced weight, EMA teacher, LoRA student |
+
+```bash
+source env.sh
+sbatch slurm/prepare_data.sbatch configs/data/tulu3_sft.yaml              # tokenise once (CPU)
+sbatch slurm/train.sbatch configs/train/cka.yaml --smoke                  # 6-step check
+sbatch slurm/train.sbatch configs/train/cka.yaml --set seed=1             # resubmit to resume
+python scripts/register_checkpoint.py cka_seed1                           # add to the model registry
+sbatch slurm/run_olmes.sbatch cka_seed1 --full                            # retention (base suite)
+sbatch slurm/run_olmes.sbatch cka_seed1 --group instruct                  # learning (post-trained suite)
+```
+
+`--set key=value` overrides any config key, e.g. `losses.1.weight=0.3`, and
+`seed` changes the data order. Runs with the same seed see identical batches,
+so method comparisons are paired.
+
+**How a step works.**
+- Every loss returns a sum over its units (tokens or sequences) plus a count.
+  The trainer divides by the total count over the whole optimizer step, so each
+  loss is an exact per-step mean regardless of micro-batching or padding.
+- Logits are computed only at scored positions, recomputed in chunks during
+  backward, so the 100k-vocabulary output is never fully materialized.
+- At each evaluation the trainer also logs representation drift: per-layer CKA
+  between the student and its starting weights, on held-out data.
+
+**Throughput** (one H200, defaults: 128-sequence steps, micro-batch 16, step
+length grouping; measured 2026-10-25 with `scripts/profile_train.py`). The
+estimates use the mixture's measured 613 tokens per conversation, about 530M
+tokens per epoch:
+
+| method | tokens/s | peak memory | ~h per 100k conversations | ~h per full epoch |
+|---|---|---|---|---|
+| SFT | 12,483 | 40 GB | 1.4 | 12 |
+| KL | 9,643 | 43 GB | 1.8 | 15 |
+| MSE | 9,962 | 54 GB | 1.7 | 15 |
+| CKA (all layers) | 8,691 | 54 GB | 2.0 | 17 |
+| CKA (mid layers) | 9,733 | 50 GB | 1.7 | 15 |
+| LoRA | 10,592 | 28 GB | 1.6 | 14 |
+| LoRA + CKA | 7,606 | 44 GB | 2.2 | 19 |
+
+Two settings matter most. PyTorch's cuDNN attention backend re-plans for every
+new sequence length (CPU-bound, ~1.1k tokens/s), so `model.cudnn_attention`
+is off. Small, unsorted micro-batches waste most of the GPU on padding, which
+`group_by_length: step` fixes without changing which examples each step sees.
+
+**Extending.** Each part is a registry, so a new component is a decorated
+class plus a YAML entry, with no trainer changes:
+
+| to add | register with | used in config as |
+|---|---|---|
+| a dataset source (e.g. a new hub or file type) | `@SOURCES.register` in `data/sources.py` | `source: {type: ...}` |
+| an example format | `@FORMATS.register` in `data/formats.py` | `format: {type: ...}` |
+| a loss | subclass `Loss`, `@LOSSES.register` in `losses/` | `losses: [{type: ...}]` |
+| a loss-weighting scheme | `@WEIGHTINGS.register` in `losses/weighting.py` | `weighting: {type: ...}` |
+| a teacher (e.g. privileged context) | `@TEACHERS.register` in `models/teachers.py` | `teacher: {type: ...}` |
+| an adapter | `@ADAPTERS.register` in `models/adapters.py` | `model.adapter: {type: ...}` |
+| a second data stream (e.g. pretraining text to anchor on) | a data config | `data.<name>:` and `stream: <name>` on a loss |
+| a benchmark suite | `groups:` in `configs/benchmarks/olmes.yaml` | `run_olmes.py --group <name>` |
+
+Current limits: single-GPU training (OLMo 2 1B fits on one H100/H200;
+multi-GPU would need care with the chunked logit recomputation), and no
+sequence packing (examples are padded per micro-batch, with optional
+length grouping).

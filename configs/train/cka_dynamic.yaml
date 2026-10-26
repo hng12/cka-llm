@@ -1,0 +1,4 @@
+# CKA variant: dynamically balanced weighting, keeping the CKA term at
+# `weight` x the running CE magnitude instead of a fixed lambda.
+inherit: cka.yaml
+weighting: {type: ema_ratio, reference: ce, beta: 0.99}

@@ -1,0 +1,59 @@
+# Defaults for every training run. Method configs `inherit: _base.yaml` and
+# override only what differs, so data order, seed, batch, schedule, precision and
+# sequence length stay identical across methods (the plan's controlled variables).
+# Any key can also be overridden on the command line: --set optim.lr=1e-5
+
+run_name: null          # default: <config file name>_seed<seed>; outputs in checkpoints/<run_name>/
+seed: 0                 # torch/numpy/python RNGs
+data_seed: null         # data order (null = seed); same data_seed => identical batches across methods
+resume: true            # continue from the latest checkpoint in the run directory
+build_data: true        # tokenise datasets on first use (else expect scripts/prepare_data.py output)
+precision: bf16         # bf16 autocast with fp32 master weights, or fp32
+
+data:                   # named streams; losses pick one with `stream:` (default "train")
+  train: configs/data/tulu3_sft.yaml
+  # anchor: configs/data/<pretraining_text>.yaml   # e.g. a second stream for CKA anchoring
+
+model:
+  init: configs/models/olmo2_1b_base.yaml   # any model spec (see ckallm/models/specs.py)
+  dtype: float32                            # master-weight dtype
+  attn_implementation: sdpa
+  gradient_checkpointing: true             # required for micro_size 16 at 4096 tokens
+  cudnn_attention: false                   # cuDNN re-plans per sequence length: CPU-bound
+  adapter: null                             # e.g. {type: lora, r: 16, alpha: 32}
+
+teacher: null           # default: {type: frozen} (copy of model.init) if any loss needs one
+losses:
+  - {type: ce}
+weighting: {type: fixed}
+
+batch:
+  global_size: 128      # sequences per optimizer step (Ai2's SFT effective batch)
+  micro_size: 16        # sequences per forward/backward; accumulation = global / micro
+  group_by_length: step # sort each step's examples by length before splitting into micro-batches:
+                        # same examples per step, far less padding (2.5x the throughput in our
+                        # profile); or an int window of micro-batches, 1 = off
+  pad_to_multiple_of: 64  # fewer distinct shapes for the GPU kernels; <=63 extra tokens/row
+# Measured on one H200 (2026-10-25, smoke slice): SFT 15.6k tokens/s at these settings
+# (1.1k with micro_size 4, no grouping, cuDNN attention).
+
+train:
+  epochs: 1
+  max_steps: null       # overrides epochs when set
+
+optim:
+  lr: 2.0e-5            # OLMo 2's SFT learning rate for 7B (paper App. C); tune for 1B
+  weight_decay: 0.0
+  betas: [0.9, 0.999]
+  eps: 1.0e-8
+  max_grad_norm: 1.0
+
+schedule:
+  type: linear          # transformers scheduler name: linear | cosine | constant_with_warmup | ...
+  warmup_ratio: 0.03
+  warmup_steps: null    # overrides warmup_ratio when set
+
+log: {every: 10}
+eval: {every: 200, max_batches: 50}      # validation losses on each stream's val split
+diagnostics: {drift: true}               # per-layer CKA to the starting model at each eval
+checkpoint: {every: 500, keep: 1}        # resumable state (~18 GB each for full fine-tuning)
