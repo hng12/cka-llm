@@ -1,7 +1,8 @@
-# Benchmark results: OLMo 2 1B (progress report, 2026-10-19)
+# Benchmark results: OLMo 2 1B (progress report, 2026-10-25)
 
-**Legend.** **Reported** = a number published in the OLMo 2 paper
-([arXiv:2501.00656v3](https://arxiv.org/abs/2501.00656v3), Tables 9, 22, 23).
+**Legend.** **Reported** = a number published by Ai2: the OLMo 2 paper
+([arXiv:2501.00656v3](https://arxiv.org/abs/2501.00656v3), Tables 9, 22, 23)
+or, for the SFT and DPO rows of the post-trained table, Ai2's model cards.
 **Measured** = a number we produced on our own GPU runs. Every table below
 labels its columns this way.
 
@@ -10,15 +11,15 @@ labels its columns this way.
 | | count |
 |---|---|
 | Models evaluated (Measured) | 7 (3 base checkpoints + Ai2's 4 post-training stages) |
-| Distinct benchmarks per model | 20 |
-| Model × benchmark results, paper protocol (Measured) | **140** (7 × 20) |
+| Benchmarks | 20 in the base-model suite (all 7 models) + 8 in the post-trained suite (the 4 post-trained models) |
+| Model × benchmark results, paper protocol (Measured) | **172** (7 × 20 base-suite + 4 × 8 post-trained-suite) |
 | Extra results from the seed study (Measured, `base` only) | 42 (14 benchmarks × seeds 1 and 2 and all instances) |
 | Extra results from the hardware check (Measured) | 35 (7 models × 5 generative benchmarks on a second GPU type) |
-| OLMES task runs (counting MMLU's 57 subjects, BBH's 27, etc. separately) | 986 |
-| Scored test instances | 675,667 |
-| GPU jobs (successful) | 10 on H100 80GB, 16.4 GPU-hours total |
-| Paper numbers we compared against (Reported) | 20 (10 benchmarks × 2 checkpoints) + 2 averages |
-| … reproduced within ±1 point | **19 of 20**, plus the final model's average (43.6 vs 43.7). The 1 exception is a paper-side formatting inconsistency (§2.2). |
+| OLMES task runs (counting MMLU's 57 subjects, BBH's 27, etc. separately) | 1,370 (986 base suite + 384 post-trained suite) |
+| Scored test instances | 883,799 (675,667 + 208,132) |
+| GPU time | ~34 GPU-hours: 16.4 (base suite, 10 H100 jobs) + 18.0 (post-trained suite, 4 H100 + 12 H200 jobs) |
+| Reported numbers we compared against | **44**: 20 base-suite (10 benchmarks × 2 checkpoints) + 24 post-trained (8 benchmarks × SFT/DPO/Instruct), plus 5 averages |
+| … reproduced within ±1 point | **42 of 44**, and 4 of the 5 averages. The 2 misses: a paper-side formatting inconsistency in one stage-1 cell (§2.2, which also moves that average) and SFT's IFEval, −2.4 (§2.4). |
 
 **Seeds per benchmark.**
 - Every model was run once under the paper's protocol (subsample seed 1234).
@@ -26,6 +27,8 @@ labels its columns this way.
   run with seeds 1 and 2 (3 seeds total), plus once on all instances.
 - MMLU and the held-out suite were run once, because OLMES uses their full
   test sets and the seed cannot change them.
+- The post-trained suite was run once per model: full test sets, greedy
+  decoding, nothing subsampled.
 - No training seeds exist yet, since nothing has been trained.
 
 ## 1. Setup
@@ -35,6 +38,12 @@ labels its columns this way.
   protocol (Appendix A.1): curated 5-shot prompts, log-probability scoring or
   greedy decoding, and no chat template. Instance counts, splits and few-shot
   sources match the paper's Table 20 exactly (`data/eval/olmes_manifest.json`).
+- **Post-trained suite.** For the post-trained models we also run the paper's
+  instruct evaluation (Appendix A.2 / Table 21): chat template, chain of thought
+  where specified, OLMES's Tülu 3 task variants
+  (`data/eval/olmes_manifest_instruct.json`). Batch 16 (IFEval 4, MATH 8, to fit
+  long generations in memory). BBH/DROP/GSM8K ran on H100, the rest on H200;
+  §4.2 shows GPU type does not change results.
 - **Hardware / settings.** NVIDIA H100 80GB, fixed batch size 8,
   `max_length` 4096, each checkpoint's stored dtype (fp32 base, bf16
   post-trained). Jobs ran offline from pinned caches.
@@ -45,10 +54,10 @@ labels its columns this way.
 | `base` | OLMo-2-0425-1B @ stage2-ingredient3 (`f83cd641`) | final base; our training start point | yes (Table 22) |
 | `base_stage1` | OLMo-2-0425-1B @ stage1-step1907359 (`9d3e4365`) | end of pretraining | yes (Table 9) |
 | `base_hf_main` | OLMo-2-0425-1B @ HF `main` (`a1847dff`) | diagnostic: unrelated weights on `main` | no (checked against Table 22) |
-| `sft` | OLMo-2-0425-1B-SFT (`0d85a3d0`) | Ai2 SFT | not on this suite |
-| `dpo` | OLMo-2-0425-1B-DPO (`c4b04859`) | Ai2 SFT + DPO | not on this suite |
-| `rlvr1` | OLMo-2-0425-1B-RLVR1 (`12cb3349`) | Ai2 DPO + GRPO | not on this suite |
-| `instruct` | OLMo-2-0425-1B-Instruct (`48d788ec`) | Ai2 final model (second GRPO stage) | Table 23 (different suite, see §5) |
+| `sft` | OLMo-2-0425-1B-SFT (`0d85a3d0`) | Ai2 SFT | post-trained suite (model card) |
+| `dpo` | OLMo-2-0425-1B-DPO (`c4b04859`) | Ai2 SFT + DPO | post-trained suite (model card) |
+| `rlvr1` | OLMo-2-0425-1B-RLVR1 (`12cb3349`) | Ai2 DPO + GRPO | no |
+| `instruct` | OLMo-2-0425-1B-Instruct (`48d788ec`) | Ai2 final model (second GRPO stage) | post-trained suite (Table 23) |
 
 - **The 20 benchmarks** (four OLMES suites, the paper's full base-model evaluation):
 
@@ -117,6 +126,42 @@ paper, and Ai2's post-trained models, used `stage2-ingredient3`, not the HF
 | Reported (paper, final model) | 44.3 | 51.3 | 69.5 | 66.5 | 20.8 | 34.0 | 36.3 | 43.8 | 16.1 | 54.7 | 43.7 |
 | Measured `base_hf_main` | 43.9 | 50.4 | 68.3 | 65.8 | 19.1 | 35.3 | 34.5 | 37.7 | 15.4 | 56.2 | 42.7 |
 
+### 2.4 Post-trained models vs Ai2's reported table: 23 of 24 reproduced
+
+Reported: the post-trained table on Ai2's model cards (SFT, DPO and Instruct
+rows); the Instruct row is the paper's Table 23. Measured: our runs of the
+released checkpoints with the paper's instruct protocol (§1). Differences
+outside ±1 point are in bold.
+
+| benchmark | SFT reported | SFT measured | DPO reported | DPO measured | Instruct reported | Instruct measured |
+|---|---|---|---|---|---|---|
+| BBH | 32.8 | 32.8 | 33.0 | 33.0 | 35.0 | 34.7 |
+| DROP | 33.8 | 33.8 | 34.5 | 34.5 | 34.6 | 34.5 |
+| GSM8K | 52.1 | 51.9 | 59.0 | 59.4 | 68.3 | 67.4 |
+| IFEval | 50.5 | **48.1** | 67.1 | 66.7 | 70.1 | 70.4 |
+| MATH | 13.2 | 13.2 | 14.1 | 14.4 | 20.7 | 20.0 |
+| MMLU (0-shot CoT) | 36.4 | 36.6 | 39.9 | 39.2 | 40.0 | 39.7 |
+| PopQA | 12.7 | 12.8 | 12.3 | 12.3 | 12.9 | 12.8 |
+| TruthfulQA | 42.1 | 42.1 | 46.4 | 46.3 | 48.7 | 48.6 |
+| **Average of these 8** | 34.2 | 33.9 | 38.3 | 38.2 | 41.3 | 41.0 |
+| AlpacaEval 2 | 2.4 | not run | 9.5 | not run | 9.1 | not run |
+| Safety | 93.2 | not run | 89.9 | not run | 87.6 | not run |
+
+- **MATH uses the paper's metric.** Table 21 scores MATH with "Flex EM".
+  OLMES's default for this task is strict exact match, which gives 3.2 / 4.6 /
+  1.0, because it rejects correct answers in a different format. Flex EM
+  (macro-averaged over the 7 subjects, as OLMES aggregates this suite)
+  reproduces the paper.
+- **SFT IFEval** is the one miss: 48.1 vs 50.5, i.e. 13 of 541 prompts. No
+  answer hit the 2,048-token limit, and DPO and Instruct, scored by the same
+  code, match within 0.4. The likely causes are small generation differences
+  (our HF batched decoding vs Ai2's setup) or changes in OLMES's IFEval scoring
+  since the April 2025 release.
+- **Not run, by decision:** AlpacaEval 2 (needs OpenAI's GPT-4 Turbo judge,
+  i.e. sending outputs off the cluster) and Safety (needs Ai2's separate
+  safety-eval tool with gated judge models). Averages above therefore use the
+  8 measured benchmarks.
+
 ## 3. Retention through Ai2's post-training (all Measured)
 
 The paper reports no base-suite numbers for the post-trained models, so all of
@@ -153,6 +198,18 @@ measure how much of the base model's capability survives each stage.
 | `dpo` | 65.7 | 75.4 | 74.7 | 69.5 | 53.2 | 76.3 | 58.2 | 71.3 | 83.9 | 54.4 | 33.6 |
 | `rlvr1` | 65.6 | 76.0 | 74.7 | 70.5 | 51.2 | 76.9 | 57.6 | 70.0 | 83.9 | 53.8 | 33.6 |
 | `instruct` | 65.8 | 76.5 | 74.4 | 70.4 | 52.0 | 76.5 | 57.5 | 68.6 | 83.5 | 53.2 | 35.1 |
+
+### 3.4 Learning the post-training targets (Measured, post-trained suite)
+
+The same suite shows what each stage *learns*, the "new-task learning" side
+of the plan's success criteria.
+
+| model | BBH | DROP | GSM8K | IFEval | MATH | MMLU-CoT | PopQA | TruthfulQA | Avg of 8 |
+|---|---|---|---|---|---|---|---|---|---|
+| `sft` | 32.8 | 33.8 | 51.9 | 48.1 | 13.2 | 36.6 | 12.8 | 42.1 | 33.9 |
+| `dpo` | 33.0 | 34.5 | 59.4 | 66.7 | 14.4 | 39.2 | 12.3 | 46.3 | 38.2 |
+| `rlvr1` | 33.5 | 34.8 | 69.1 | 69.9 | 16.6 | 39.3 | 12.7 | 48.3 | 40.5 |
+| `instruct` | 34.7 | 34.5 | 67.4 | 70.4 | 20.0 | 39.7 | 12.8 | 48.6 | 41.0 |
 
 **Takeaways for the CKA project.**
 - **Forgetting is concentrated in closed-book factual recall:** TriviaQA
@@ -222,34 +279,24 @@ WinoGrande.
 
 ## 5. What is left
 
-**Paper results not yet reproduced.** The only other 1B numbers in the paper
-are Table 23: `instruct` on the post-training ("instruct") suite, scored *with*
-its chat template. That's OLMES's `tulu_3_dev` tasks plus a safety suite.
-
-| | AE2 | BBH | DROP | GSM8K | IFEval | MATH | MMLU | Safety | PopQA | TQA | Avg |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| Reported (paper) | 9.1 | 35.0 | 34.6 | 68.3 | 70.1 | 20.7 | 40.0 | 87.6 | 12.9 | 48.7 | 42.7 |
-| Measured (ours) | – | – | – | – | – | – | – | – | – | – | – |
-
-8 of the 10 columns can run locally on our H100 setup. **AlpacaEval 2 (AE2)
-needs an OpenAI judge model**, which means sending model outputs to an external
-API (paid, and a data-leaving-the-cluster decision). **Safety** relies on judge
-models that we have not set up yet. The same suite is also the natural
-"new-task learning" measure for our own post-trained models.
+**Paper results.** Every OLMo 2 1B number Ai2 reports has now been run,
+except two columns of the post-trained table: AlpacaEval 2 and Safety. Both
+were skipped by decision, since they need an external OpenAI judge and gated
+judge models (§2.4).
 
 **Benchmarks not yet run.**
-- Our own post-training runs (plain SFT, KL, MSE, LoRA, CKA). They must be
-  trained first, ideally with ≥3 training seeds each, then evaluated on all
-  instances (`--full`).
+- Our own post-training runs (plain SFT, KL, MSE/cosine, LoRA, CKA). They must
+  be trained first, ideally with ≥3 training seeds each, then scored on the
+  base-model suite with all instances (`--full`) and on the post-trained suite.
 - `--full` reruns of Ai2's post-trained models, so they share the low-noise
-  protocol with our models.
-- The Table 23 instruct suite, as above.
+  retention protocol with our models.
 
 ## Reproducing these results
 
 ```bash
 source envs/olmes/activate.sh
-sbatch slurm/run_olmes.sbatch <model>        # one model, all four suites (H100)
+sbatch slurm/run_olmes.sbatch <model>        # one model, base-model suite (H100)
+sbatch slurm/run_olmes.sbatch <model> --group instruct   # post-trained suite
 python scripts/compare_olmes.py              # regenerates results/olmes/summary.md
 ```
 

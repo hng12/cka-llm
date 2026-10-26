@@ -49,7 +49,9 @@ instruct:
     DROP: drop::llama3
     GSM8K: gsm8k::tulu
     IFEval: ifeval::tulu
-    MATH: minerva_math::tulu
+    # Table 21 reports MATH as "Flex EM"; OLMES's primary metric is strict EM.
+    # Macro over the 7 subjects is how OLMES aggregates this suite.
+    MATH: {task: minerva_math::tulu, metric: exact_match_flex_macro}
     MMLU: mmlu:cot::summarize          # 0-shot CoT, "summarize your reasoning" prompt
     Safety: tulu3_safety               # allenai/safety-eval, 6-task average (not run)
     PopQA: popqa::tulu

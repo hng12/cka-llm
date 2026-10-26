@@ -54,6 +54,58 @@ Protocol: OLMo 2 paper base-model evaluation (OLMES). Reported numbers: https://
 | TriviaQA | 50.1 | 50.0 | -0.1 | ✓ |
 | Avg | 31.9 | 33.8 | +1.9 | ✗ |
 
+## Reproduction of the post-trained (instruct-suite) numbers
+
+Reported: https://huggingface.co/allenai/OLMo-2-0425-1B-Instruct (Instruct row = paper Table 23). AE2 and Safety need external judges and are not run, so averages use only the benchmarks measured.
+
+### sft vs reported `sft`
+
+| benchmark | reported | ours | Δ |  |
+|---|---|---|---|---|
+| AE2 | 2.4 | – | – |  |
+| BBH | 32.8 | 32.8 | -0.0 | ✓ |
+| DROP | 33.8 | 33.8 | -0.0 | ✓ |
+| GSM8K | 52.1 | 51.9 | -0.2 | ✓ |
+| IFEval | 50.5 | 48.1 | -2.4 | ✗ |
+| MATH | 13.2 | 13.2 | -0.0 | ✓ |
+| MMLU | 36.4 | 36.6 | +0.2 | ✓ |
+| Safety | 93.2 | – | – |  |
+| PopQA | 12.7 | 12.8 | +0.1 | ✓ |
+| TruthfulQA | 42.1 | 42.1 | -0.0 | ✓ |
+| Avg over the 8 measured | 34.2 | 33.9 | -0.3 | ✓ |
+
+### dpo vs reported `dpo`
+
+| benchmark | reported | ours | Δ |  |
+|---|---|---|---|---|
+| AE2 | 9.5 | – | – |  |
+| BBH | 33.0 | 33.0 | -0.0 | ✓ |
+| DROP | 34.5 | 34.5 | +0.0 | ✓ |
+| GSM8K | 59.0 | 59.4 | +0.4 | ✓ |
+| IFEval | 67.1 | 66.7 | -0.4 | ✓ |
+| MATH | 14.1 | 14.4 | +0.3 | ✓ |
+| MMLU | 39.9 | 39.2 | -0.7 | ✓ |
+| Safety | 89.9 | – | – |  |
+| PopQA | 12.3 | 12.3 | +0.0 | ✓ |
+| TruthfulQA | 46.4 | 46.3 | -0.1 | ✓ |
+| Avg over the 8 measured | 38.3 | 38.2 | -0.0 | ✓ |
+
+### instruct vs reported `instruct`
+
+| benchmark | reported | ours | Δ |  |
+|---|---|---|---|---|
+| AE2 | 9.1 | – | – |  |
+| BBH | 35.0 | 34.7 | -0.3 | ✓ |
+| DROP | 34.6 | 34.5 | -0.1 | ✓ |
+| GSM8K | 68.3 | 67.4 | -0.9 | ✓ |
+| IFEval | 70.1 | 70.4 | +0.3 | ✓ |
+| MATH | 20.7 | 20.0 | -0.7 | ✓ |
+| MMLU | 40.0 | 39.7 | -0.3 | ✓ |
+| Safety | 87.6 | – | – |  |
+| PopQA | 12.9 | 12.8 | -0.1 | ✓ |
+| TruthfulQA | 48.7 | 48.6 | -0.1 | ✓ |
+| Avg over the 8 measured | 41.3 | 41.0 | -0.3 | ✓ |
+
 ## Multiple-choice vs cloze formulation
 
 OLMES scores ARC/HellaSwag/WinoGrande both ways and reports the better one.

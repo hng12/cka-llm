@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
 from ckallm.benchmarks.olmes import (OLMES_RESULTS, REGISTRY, REPORTED,  # noqa: E402
-                                     load_yaml, model_scores, read_scores)
+                                     column_score, load_yaml, model_scores, read_scores)
 
 # Suites OLMES reports beyond the paper's 10 columns (retention extras).
 EXTRA = {
@@ -32,7 +32,7 @@ def fmt(x, signed=False):
 
 
 def paper_row(scores: dict, columns: dict) -> dict:
-    row = {c: scores.get(alias, {}).get("score") for c, alias in columns.items()}
+    row = {c: column_score(scores, spec) for c, spec in columns.items()}
     vals = [v for v in row.values() if v is not None]
     row["Avg"] = sum(vals) / len(vals) if len(vals) == len(columns) else None
     return row
@@ -62,8 +62,8 @@ def instruct_section(models: list, registry: dict, scores: dict, rep: dict, tol:
         if not key:
             continue
         paper, rows, shared = ins["reported"][key], [], []
-        for c, alias in ins["columns"].items():
-            ours = scores[m].get(alias, {}).get("score")
+        for c, spec in ins["columns"].items():
+            ours = column_score(scores[m], spec)
             d = None if ours is None else ours - paper[c]
             if ours is not None:
                 shared.append((paper[c], ours))

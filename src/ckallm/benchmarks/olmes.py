@@ -51,17 +51,27 @@ def launch_args(model: str, suite: str, out_dir: Path, *, limit: int | None = No
 
 
 def read_scores(out_dir: Path) -> dict[str, dict]:
-    """alias -> {"score": primary score in %, "n": instances, "format": mc/rc if chosen}."""
+    """alias -> {"score": primary score in %, "metrics": every numeric metric in %,
+    "n": instances, "format": mc/rc if chosen}."""
     metrics = json.loads((out_dir / "metrics.json").read_text())
     scores = {}
     for t in metrics["tasks"]:
         meta = t.get("task_config", {}).get("metadata", {})
         scores[t["alias"]] = {
             "score": 100 * t["metrics"]["primary_score"],
+            "metrics": {k: 100 * v for k, v in t["metrics"].items() if isinstance(v, (int, float))},
             "n": t.get("num_instances"),
             "format": meta.get("used_mc_or_rc"),
         }
     return scores
+
+
+def column_score(scores: dict, spec) -> float | None:
+    """Score for a reported-table column: an OLMES alias (its primary score), or
+    {task: alias, metric: name} when the paper reports a non-primary metric."""
+    if isinstance(spec, str):
+        return scores.get(spec, {}).get("score")
+    return scores.get(spec["task"], {}).get("metrics", {}).get(spec["metric"])
 
 
 def model_scores(model: str, root: Path = OLMES_RESULTS) -> dict[str, dict]:

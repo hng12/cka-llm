@@ -1,0 +1,41 @@
+{
+ "model": "instruct",
+ "registry_entry": {
+  "repo": "allenai/OLMo-2-0425-1B-Instruct",
+  "revision": "48d788eca847d4d7548f375ad03d3c9312f6139e",
+  "role": "baseline",
+  "reported_instruct": "instruct",
+  "note": "RLVR1 + GRPO (RLVR) on RLVR-MATH; the released final model"
+ },
+ "suite": "truthfulqa::tulu",
+ "limit": null,
+ "seed": null,
+ "full": false,
+ "returncode": 0,
+ "command": [
+  "/tmp/cpsc4880_wn94/venv-olmes-1792215689-8301701120/bin/python",
+  "-m",
+  "oe_eval.launch",
+  "--model",
+  "allenai/OLMo-2-0425-1B-Instruct",
+  "--revision",
+  "48d788eca847d4d7548f375ad03d3c9312f6139e",
+  "--model-args",
+  "{\"max_length\": 4096}",
+  "--task",
+  "truthfulqa::tulu",
+  "--output-dir",
+  "/nfs/roberts/project/cpsc4880/cpsc4880_wn94/cka-llm/results/olmes/instruct/truthfulqa__tulu",
+  "--batch-size",
+  "16",
+  "--gpus",
+  "1"
+ ],
+ "olmes_commit": "5a51f502d463b8cdc4a2dcad7d7096c41ff1197e",
+ "code_commit": "87bf8bdcfb96aec83d3576c6cacedb6b9d206137",
+ "host": "a1126u19n01.mghpcc.ycrc.yale.edu",
+ "gpu": "NVIDIA H200",
+ "slurm_job_id": "30193561",
+ "start": "2026-10-21T20:37:01",
+ "end": "2026-10-21T20:38:27"
+}

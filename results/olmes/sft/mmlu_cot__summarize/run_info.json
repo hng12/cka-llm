@@ -1,0 +1,41 @@
+{
+ "model": "sft",
+ "registry_entry": {
+  "repo": "allenai/OLMo-2-0425-1B-SFT",
+  "revision": "0d85a3d037876ce6ac7d4311d994400fc66ac27f",
+  "role": "baseline",
+  "reported_instruct": "sft",
+  "note": "SFT on tulu-3-sft-olmo-2-mixture-0225 (our SFT data)"
+ },
+ "suite": "mmlu:cot::summarize",
+ "limit": null,
+ "seed": null,
+ "full": false,
+ "returncode": 0,
+ "command": [
+  "/tmp/cpsc4880_wn94/venv-olmes-1792215689-8301701120/bin/python",
+  "-m",
+  "oe_eval.launch",
+  "--model",
+  "allenai/OLMo-2-0425-1B-SFT",
+  "--revision",
+  "0d85a3d037876ce6ac7d4311d994400fc66ac27f",
+  "--model-args",
+  "{\"max_length\": 4096}",
+  "--task",
+  "mmlu:cot::summarize",
+  "--output-dir",
+  "/nfs/roberts/project/cpsc4880/cpsc4880_wn94/cka-llm/results/olmes/sft/mmlu_cot__summarize",
+  "--batch-size",
+  "16",
+  "--gpus",
+  "1"
+ ],
+ "olmes_commit": "5a51f502d463b8cdc4a2dcad7d7096c41ff1197e",
+ "code_commit": "87bf8bdcfb96aec83d3576c6cacedb6b9d206137",
+ "host": "a1124u02n01.mghpcc.ycrc.yale.edu",
+ "gpu": "NVIDIA H200",
+ "slurm_job_id": "30193767",
+ "start": "2026-10-21T21:31:17",
+ "end": "2026-10-21T22:10:33"
+}

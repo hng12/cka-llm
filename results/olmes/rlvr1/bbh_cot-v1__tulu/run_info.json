@@ -1,0 +1,40 @@
+{
+ "model": "rlvr1",
+ "registry_entry": {
+  "repo": "allenai/OLMo-2-0425-1B-RLVR1",
+  "revision": "12cb33498d26b411c38ac3ca9df27180a1d291b8",
+  "role": "baseline",
+  "note": "DPO + GRPO (RLVR) on RLVR-GSM-MATH-IF-Mixed-Constraints"
+ },
+ "suite": "bbh:cot-v1::tulu",
+ "limit": null,
+ "seed": null,
+ "full": false,
+ "returncode": 0,
+ "command": [
+  "/tmp/cpsc4880_wn94/venv-olmes-1792215689-8301701120/bin/python",
+  "-m",
+  "oe_eval.launch",
+  "--model",
+  "allenai/OLMo-2-0425-1B-RLVR1",
+  "--revision",
+  "12cb33498d26b411c38ac3ca9df27180a1d291b8",
+  "--model-args",
+  "{\"max_length\": 4096}",
+  "--task",
+  "bbh:cot-v1::tulu",
+  "--output-dir",
+  "/nfs/roberts/project/cpsc4880/cpsc4880_wn94/cka-llm/results/olmes/rlvr1/bbh_cot-v1__tulu",
+  "--batch-size",
+  "16",
+  "--gpus",
+  "1"
+ ],
+ "olmes_commit": "5a51f502d463b8cdc4a2dcad7d7096c41ff1197e",
+ "code_commit": "28ae115c4be7e906c68ff701766b04b6031d51b4",
+ "host": "a1127u09n01.mghpcc.ycrc.yale.edu",
+ "gpu": "NVIDIA H100 80GB HBM3",
+ "slurm_job_id": "30068430",
+ "start": "2026-10-19T21:32:49",
+ "end": "2026-10-19T22:11:52"
+}

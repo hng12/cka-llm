@@ -1,0 +1,40 @@
+{
+ "model": "rlvr1",
+ "registry_entry": {
+  "repo": "allenai/OLMo-2-0425-1B-RLVR1",
+  "revision": "12cb33498d26b411c38ac3ca9df27180a1d291b8",
+  "role": "baseline",
+  "note": "DPO + GRPO (RLVR) on RLVR-GSM-MATH-IF-Mixed-Constraints"
+ },
+ "suite": "minerva_math::tulu",
+ "limit": null,
+ "seed": null,
+ "full": false,
+ "returncode": 0,
+ "command": [
+  "/tmp/cpsc4880_wn94/venv-olmes-1792215689-8301701120/bin/python",
+  "-m",
+  "oe_eval.launch",
+  "--model",
+  "allenai/OLMo-2-0425-1B-RLVR1",
+  "--revision",
+  "12cb33498d26b411c38ac3ca9df27180a1d291b8",
+  "--model-args",
+  "{\"max_length\": 4096}",
+  "--task",
+  "minerva_math::tulu",
+  "--output-dir",
+  "/nfs/roberts/project/cpsc4880/cpsc4880_wn94/cka-llm/results/olmes/rlvr1/minerva_math__tulu",
+  "--batch-size",
+  "8",
+  "--gpus",
+  "1"
+ ],
+ "olmes_commit": "5a51f502d463b8cdc4a2dcad7d7096c41ff1197e",
+ "code_commit": "87bf8bdcfb96aec83d3576c6cacedb6b9d206137",
+ "host": "a1126u19n01.mghpcc.ycrc.yale.edu",
+ "gpu": "NVIDIA H200",
+ "slurm_job_id": "30193559",
+ "start": "2026-10-21T20:16:26",
+ "end": "2026-10-21T22:18:52"
+}

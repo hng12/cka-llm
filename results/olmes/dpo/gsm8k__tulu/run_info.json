@@ -1,0 +1,41 @@
+{
+ "model": "dpo",
+ "registry_entry": {
+  "repo": "allenai/OLMo-2-0425-1B-DPO",
+  "revision": "c4b0485961ab24c2433b090f3b922f0913a9290f",
+  "role": "baseline",
+  "reported_instruct": "dpo",
+  "note": "SFT + DPO on olmo-2-0425-1b-preference-mix"
+ },
+ "suite": "gsm8k::tulu",
+ "limit": null,
+ "seed": null,
+ "full": false,
+ "returncode": 0,
+ "command": [
+  "/tmp/cpsc4880_wn94/venv-olmes-1792215689-8301701120/bin/python",
+  "-m",
+  "oe_eval.launch",
+  "--model",
+  "allenai/OLMo-2-0425-1B-DPO",
+  "--revision",
+  "c4b0485961ab24c2433b090f3b922f0913a9290f",
+  "--model-args",
+  "{\"max_length\": 4096}",
+  "--task",
+  "gsm8k::tulu",
+  "--output-dir",
+  "/nfs/roberts/project/cpsc4880/cpsc4880_wn94/cka-llm/results/olmes/dpo/gsm8k__tulu",
+  "--batch-size",
+  "16",
+  "--gpus",
+  "1"
+ ],
+ "olmes_commit": "5a51f502d463b8cdc4a2dcad7d7096c41ff1197e",
+ "code_commit": "28ae115c4be7e906c68ff701766b04b6031d51b4",
+ "host": "a1127u09n01.mghpcc.ycrc.yale.edu",
+ "gpu": "NVIDIA H100 80GB HBM3",
+ "slurm_job_id": "30068429",
+ "start": "2026-10-19T22:20:30",
+ "end": "2026-10-19T22:27:55"
+}
