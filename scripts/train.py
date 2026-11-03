@@ -13,7 +13,7 @@ from pathlib import Path
 
 from ckallm.config import load_config
 from ckallm.paths import CHECKPOINTS
-from ckallm.training import Trainer
+from ckallm.training import Trainer, describe_run
 
 # --smoke: any config, shrunk to 6 steps on the 2k-conversation slice, with
 # evaluation, checkpointing and resume all exercised.
@@ -31,6 +31,7 @@ def main():
     cfg = load_config(args.config, (SMOKE if args.smoke else []) + args.set)
     suffix = "_smoke" if args.smoke else ""
     cfg["run_name"] = cfg.get("run_name") or f"{Path(args.config).stem}_seed{cfg['seed']}{suffix}"
+    print(f"run {cfg['run_name']}: {describe_run(cfg)}", flush=True)
     Trainer(cfg, CHECKPOINTS / cfg["run_name"]).fit()
 
 

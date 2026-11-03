@@ -72,5 +72,6 @@ def train_config(train_data: dict, **overrides) -> dict:
         "optim": {"lr": 1e-3},
         "log": {"every": 1}, "eval": {"every": 0, "max_batches": 2},
         "checkpoint": {"every": 0, "keep": 1}, "diagnostics": {"drift": True},
+        "loggers": [], "run_name": "test",
     })
     return deep_merge(cfg, overrides)

@@ -32,6 +32,7 @@ from ckallm.losses import WEIGHTINGS, build_losses, masked_linear_cka
 from ckallm.models import ADAPTERS, TEACHERS, describe_spec, forward, load_model_from_spec, load_tokenizer_from_spec
 from ckallm.models.teachers import AdapterDisabledTeacher, FrozenTeacher
 from ckallm.paths import ROOT
+from ckallm.training.loggers import build_loggers
 
 
 def set_seed(seed: int) -> None:
@@ -162,9 +163,21 @@ class Trainer:
 
     def fit(self) -> Path:
         self.run_dir.mkdir(parents=True, exist_ok=True)
-        self._write_run_info()
+        info = self._write_run_info()
         if self.cfg["resume"]:
             self.resume()
+        self.loggers = build_loggers(self.cfg.get("loggers"), cfg=self.cfg, run_dir=self.run_dir, info=info)
+        try:
+            final = self._train_loop()
+        except BaseException:
+            for logger in self.loggers:
+                logger.finish(failed=True)
+            raise
+        for logger in self.loggers:
+            logger.finish()
+        return final
+
+    def _train_loop(self) -> Path:
         log_every, eval_every, ckpt_every = (self.cfg["log"]["every"], self.cfg["eval"]["every"],
                                              self.cfg["checkpoint"]["every"])
         window_start, window_tokens = time.time(), 0
@@ -241,10 +254,12 @@ class Trainer:
         row = {"step": self.step, "time": datetime.datetime.now().isoformat(timespec="seconds"), **row}
         with open(self.run_dir / "metrics.jsonl", "a") as f:
             f.write(json.dumps(row) + "\n")
+        for logger in getattr(self, "loggers", []):
+            logger.log(row, self.step)
         shown = {k: v for k, v in row.items() if not k.startswith(("drift/cka_layer", "weight/"))}
         print(" | ".join(f"{k} {v:.4g}" if isinstance(v, float) else f"{k} {v}" for k, v in shown.items()), flush=True)
 
-    def _write_run_info(self) -> None:
+    def _write_run_info(self) -> dict:
         (self.run_dir / "config.yaml").write_text(yaml.safe_dump(self.cfg, sort_keys=False))
         info = {"code_commit": git_commit(), "host": socket.gethostname(),
                 "gpu": torch.cuda.get_device_name() if self.device.type == "cuda" else None,
@@ -255,6 +270,7 @@ class Trainer:
                 "started": datetime.datetime.now().isoformat(timespec="seconds")}
         with open(self.run_dir / "run_info.jsonl", "a") as f:
             f.write(json.dumps(info) + "\n")
+        return info
 
     def save_checkpoint(self) -> Path:
         ckpts = self.run_dir / "checkpoints"

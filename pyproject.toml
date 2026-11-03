@@ -12,6 +12,7 @@ dependencies = [
     "huggingface_hub",
     "pyyaml",
     "peft==0.21.2",   # LoRA adapters
+    "wandb",          # experiment tracking (training metrics + config only)
 ]
 
 [dependency-groups]

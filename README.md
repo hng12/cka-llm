@@ -204,6 +204,24 @@ sbatch slurm/run_olmes.sbatch cka_seed1 --group instruct                  # lear
 `seed` changes the data order. Runs with the same seed see identical batches,
 so method comparisons are paired.
 
+**Experiment tracking (Weights & Biases).** Every run logs to
+`henry-ng-yale-university/cka` (`loggers:` in `_base.yaml`), with a name that
+describes it:
+
+```
+SFT+CKA(0.1, all) | tulu3_sft 100k | lr 2e-05, 1 ep | seed 0
+LoRA-r16 SFT+CKA(0.1, all) | tulu3_sft 100k | lr 0.0002, 1 ep | seed 1
+```
+
+Runs are grouped by everything except the seed, so a setup's seeds appear
+together. W&B receives metrics, the run config and system stats; it receives no
+code, checkpoints or data. A resubmitted job resumes the same W&B run. One-time
+setup: run `source env.sh && wandb login` in a normal (non-Claude) shell on a
+login node, which stores your key in your home directory. If a node has no
+login, the run logs offline instead of failing; upload it later with
+`wandb sync checkpoints/<run>/wandb/offline-run-*`. Use `WANDB_MODE=disabled`
+to turn it off for a job.
+
 **How a step works.**
 - Every loss returns a sum over its units (tokens or sequences) plus a count.
   The trainer divides by the total count over the whole optimizer step, so each
@@ -242,6 +260,7 @@ class plus a YAML entry, with no trainer changes:
 | an example format | `@FORMATS.register` in `data/formats.py` | `format: {type: ...}` |
 | a loss | subclass `Loss`, `@LOSSES.register` in `losses/` | `losses: [{type: ...}]` |
 | a loss-weighting scheme | `@WEIGHTINGS.register` in `losses/weighting.py` | `weighting: {type: ...}` |
+| an experiment logger | `@LOGGERS.register` in `training/loggers.py` | `loggers: [{type: ...}]` |
 | a teacher (e.g. privileged context) | `@TEACHERS.register` in `models/teachers.py` | `teacher: {type: ...}` |
 | an adapter | `@ADAPTERS.register` in `models/adapters.py` | `model.adapter: {type: ...}` |
 | a second data stream (e.g. pretraining text to anchor on) | a data config | `data.<name>:` and `stream: <name>` on a loss |

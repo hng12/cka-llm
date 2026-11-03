@@ -54,6 +54,10 @@ schedule:
   warmup_steps: null    # overrides warmup_ratio when set
 
 log: {every: 10}
+loggers:                # besides checkpoints/<run>/metrics.jsonl, which is always written
+  # Run names describe the setup, e.g. "SFT+CKA(0.1, all) | tulu3_sft 100k | lr 2e-05, 1 ep | seed 0",
+  # grouped across seeds. Needs a one-time `wandb login` on a login node; without it, logs offline.
+  - {type: wandb, entity: henry-ng-yale-university, project: cka}
 eval: {every: 200, max_batches: 50}      # validation losses on each stream's val split
 diagnostics: {drift: true}               # per-layer CKA to the starting model at each eval
 checkpoint: {every: 500, keep: 1}        # resumable state (~18 GB each for full fine-tuning)
