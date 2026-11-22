@@ -1,0 +1,36 @@
+{
+ "runs": [
+  {
+   "name": "main-sft-lr3e-05-s0",
+   "args": [
+    "configs/train/sft.yaml",
+    "--set",
+    "data.train=configs/data/tulu3_sft.yaml",
+    "eval.every=1000",
+    "checkpoint.snapshot_every_epochs=0.5",
+    "diagnostics.grad_norms_every=200",
+    "loggers.0.tags=[cka-main]",
+    "auto_eval={jobs: [--group retention --group learning --full --parallel 3]}",
+    "optim.lr=3.0e-05",
+    "run_name=main-sft-lr3e-05-s0",
+    "seed=0"
+   ]
+  },
+  {
+   "name": "main-sft-lr6e-05-s0",
+   "args": [
+    "configs/train/sft.yaml",
+    "--set",
+    "data.train=configs/data/tulu3_sft.yaml",
+    "eval.every=1000",
+    "checkpoint.snapshot_every_epochs=0.5",
+    "diagnostics.grad_norms_every=200",
+    "loggers.0.tags=[cka-main]",
+    "auto_eval={jobs: [--group retention --group learning --full --parallel 3]}",
+    "optim.lr=6.0e-05",
+    "run_name=main-sft-lr6e-05-s0",
+    "seed=0"
+   ]
+  }
+ ]
+}

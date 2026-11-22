@@ -1,0 +1,20 @@
+{
+ "main-sft-lr3e-05-s1@3358 --group retention --group learning --full --parallel 3": 2,
+ "main-sft-lr1.5e-05-s0@3358 --group retention --group learning --full --parallel 3": 2,
+ "main-sft-lr3e-05-s0@3358 --group retention --group learning --full --parallel 3": 2,
+ "main-sft-lr3e-05-s2@3358 --group retention --group learning --full --parallel 3": 2,
+ "main-sft-lr6e-05-s0@3358 --group retention --group learning --full --parallel 3": 2,
+ "main-cka-lr3e-05-c0.3-s1@3358 --group retention --group learning --full --parallel 3": 2,
+ "main-cka-lr3e-05-c0.3-s2@3358 --group retention --group learning --full --parallel 3": 2,
+ "main-cka-lr1.5e-05-c0.3-s0@3358 --group retention --group learning --full --parallel 3": 2,
+ "main-sft-lr1.5e-05-s0 --group heldout --full --parallel 2": 2,
+ "main-sft-lr3e-05-s0 --group heldout --full --parallel 2": 2,
+ "main-sft-lr3e-05-s1 --group heldout --full --parallel 2": 2,
+ "main-sft-lr3e-05-s2 --group heldout --full --parallel 2": 2,
+ "main-sft-lr6e-05-s0 --group heldout --full --parallel 2": 2,
+ "main-cka-lr3e-05-c0.3-s0 --group heldout --full --parallel 2": 2,
+ "main-cka-lr3e-05-c0.3-s2 --group heldout --full --parallel 2": 2,
+ "main-cka-lr1.5e-05-c0.3-s0 --group heldout --full --parallel 2": 2,
+ "main-cka-lr6e-05-c0.3-s0 --group heldout --full --parallel 2": 2,
+ "main-cka-lr3e-05-c0.3-s1 --group heldout --full --parallel 2": 2
+}

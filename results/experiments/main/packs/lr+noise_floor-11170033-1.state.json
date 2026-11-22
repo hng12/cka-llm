@@ -1,0 +1,52 @@
+{
+ "failed": {
+  "main-cka-lr6e-05-c0.3-s0": {
+   "code": 1,
+   "job": "33797287",
+   "time": "2026-11-18T12:52:03"
+  },
+  "main-cka-lr3e-05-c0.3-s1": {
+   "code": 1,
+   "job": "33797287",
+   "time": "2026-11-18T12:52:03"
+  }
+ },
+ "history": [
+  {
+   "job": "33630746",
+   "codes": {
+    "main-cka-lr6e-05-c0.3-s0": 75,
+    "main-cka-lr3e-05-c0.3-s1": 75
+   },
+   "time": "2026-11-18T00:19:13"
+  },
+  {
+   "job": "33760285",
+   "codes": {
+    "main-cka-lr6e-05-c0.3-s0": 1,
+    "main-cka-lr3e-05-c0.3-s1": 1
+   },
+   "time": "2026-11-18T06:18:22"
+  },
+  {
+   "job": "33787011",
+   "codes": {
+    "main-cka-lr6e-05-c0.3-s0": 1,
+    "main-cka-lr3e-05-c0.3-s1": 1
+   },
+   "time": "2026-11-18T09:36:30"
+  },
+  {
+   "job": "33797287",
+   "codes": {
+    "main-cka-lr6e-05-c0.3-s0": 1,
+    "main-cka-lr3e-05-c0.3-s1": 1
+   },
+   "time": "2026-11-18T12:52:03"
+  }
+ ],
+ "oom_retries": {
+  "main-cka-lr6e-05-c0.3-s0": 2,
+  "main-cka-lr3e-05-c0.3-s1": 2
+ }
+}

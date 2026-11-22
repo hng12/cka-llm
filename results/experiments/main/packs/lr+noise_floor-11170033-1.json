@@ -1,0 +1,38 @@
+{
+ "runs": [
+  {
+   "name": "main-cka-lr6e-05-c0.3-s0",
+   "args": [
+    "configs/train/cka.yaml",
+    "--set",
+    "data.train=configs/data/tulu3_sft.yaml",
+    "eval.every=1000",
+    "checkpoint.snapshot_every_epochs=0.5",
+    "diagnostics.grad_norms_every=200",
+    "loggers.0.tags=[cka-main]",
+    "auto_eval={jobs: [--group retention --group learning --full --parallel 3]}",
+    "optim.lr=6.0e-05",
+    "run_name=main-cka-lr6e-05-c0.3-s0",
+    "seed=0",
+    "losses.1.weight=1.65"
+   ]
+  },
+  {
+   "name": "main-cka-lr3e-05-c0.3-s1",
+   "args": [
+    "configs/train/cka.yaml",
+    "--set",
+    "data.train=configs/data/tulu3_sft.yaml",
+    "eval.every=1000",
+    "checkpoint.snapshot_every_epochs=0.5",
+    "diagnostics.grad_norms_every=200",
+    "loggers.0.tags=[cka-main]",
+    "auto_eval={jobs: [--group retention --group learning --full --parallel 3]}",
+    "optim.lr=3.0e-05",
+    "run_name=main-cka-lr3e-05-c0.3-s1",
+    "seed=1",
+    "losses.1.weight=1.65"
+   ]
+  }
+ ]
+}

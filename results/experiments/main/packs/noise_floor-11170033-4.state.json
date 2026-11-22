@@ -1,0 +1,22 @@
+{
+ "failed": {},
+ "history": [
+  {
+   "job": "33630749",
+   "codes": {
+    "main-sft-lr3e-05-s2": 75,
+    "main-sft-lr3e-05-s1": 75
+   },
+   "time": "2026-11-18T00:23:27"
+  },
+  {
+   "job": "33760764",
+   "codes": {
+    "main-sft-lr3e-05-s1": 0,
+    "main-sft-lr3e-05-s2": 0
+   },
+   "time": "2026-11-18T18:18:52"
+  }
+ ],
+ "oom_retries": {}
+}
