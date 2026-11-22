@@ -1,0 +1,81 @@
+{
+ "student": "sft",
+ "teacher": "base",
+ "student_spec": {
+  "repo": "allenai/OLMo-2-0425-1B-SFT",
+  "revision": "0d85a3d037876ce6ac7d4311d994400fc66ac27f"
+ },
+ "teacher_spec": {
+  "repo": "allenai/OLMo-2-0425-1B",
+  "revision": "f83cd641d4f00954eb25c781e0ac360debb3239e"
+ },
+ "data": "tulu3_sft_smoke",
+ "split": "val",
+ "sequences": 196,
+ "tokens": 122603,
+ "ce": {
+  "student": 0.6349877924430629,
+  "teacher": 1.0451641908425522,
+  "gain": 0.4101763983994893
+ },
+ "regularizers": {
+  "mse": {
+   "spec": {
+    "type": "mse",
+    "weight": 0.1,
+    "layers": "all",
+    "positions": "all",
+    "normalize": "teacher_rms",
+    "name": "mse"
+   },
+   "value": 0.19997298904475821,
+   "unit_weight": 2.0511590108186213
+  },
+  "cka": {
+   "spec": {
+    "type": "cka",
+    "weight": 0.1,
+    "layers": "all",
+    "positions": "all",
+    "granularity": "sequence",
+    "name": "cka"
+   },
+   "value": 0.04285129300337665,
+   "unit_weight": 9.572089186834285
+  },
+  "cka_mid": {
+   "spec": {
+    "type": "cka",
+    "weight": 0.1,
+    "layers": "mid",
+    "positions": "all",
+    "granularity": "sequence",
+    "name": "cka_mid"
+   },
+   "value": 0.0467008541965363,
+   "unit_weight": 8.783059870239185
+  }
+ },
+ "cka_per_layer": [
+  0.9999719858169556,
+  0.9970653057098389,
+  0.9877232909202576,
+  0.9769778847694397,
+  0.9699093699455261,
+  0.96222323179245,
+  0.9537975788116455,
+  0.9494950175285339,
+  0.9501561522483826,
+  0.9535660743713379,
+  0.9594811201095581,
+  0.9600659608840942,
+  0.9588969349861145,
+  0.9544390439987183,
+  0.9495313763618469,
+  0.9323213696479797,
+  0.8987302780151367
+ ],
+ "device": "cpu",
+ "dtype": "bfloat16",
+ "seconds": 1090
+}

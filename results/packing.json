@@ -1,0 +1,40 @@
+{
+ "prof-cka-solo": {
+  "tokens_per_s": 8752.887275120043,
+  "s_per_step": 8.703702342510223,
+  "max_reserved_gb": 62.666015625
+ },
+ "prof-cka-pair-a": {
+  "tokens_per_s": 5062.012361644409,
+  "s_per_step": 14.970484685897826,
+  "max_reserved_gb": 62.666015625
+ },
+ "prof-cka-pair-b": {
+  "tokens_per_s": 5504.957749837915,
+  "s_per_step": 14.443144035339355,
+  "max_reserved_gb": 62.880859375
+ },
+ "prof-sft-solo": {
+  "tokens_per_s": 15304.4436271121,
+  "s_per_step": 4.951917111873627,
+  "max_reserved_gb": 41.4140625
+ },
+ "prof-sft-pair-a": {
+  "tokens_per_s": 6983.5445081309335,
+  "s_per_step": 10.851851201057434,
+  "max_reserved_gb": 41.4140625
+ },
+ "prof-sft-pair-b": {
+  "tokens_per_s": 7745.972505656507,
+  "s_per_step": 10.227756321430206,
+  "max_reserved_gb": 41.4140625
+ },
+ "prof-cka-m32": {
+  "tokens_per_s": 7359.053312608083,
+  "s_per_step": 10.301557338237762,
+  "max_reserved_gb": 103.21484375
+ },
+ "cka_pair_gain": 1.2072553637836494,
+ "sft_pair_gain": 0.9624340075776315,
+ "cka_micro32_gain": 0.8407572360181178
+}

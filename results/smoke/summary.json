@@ -1,0 +1,238 @@
+{
+ "sft": {
+  "step1": {
+   "train/ce": 1.8236139379441738,
+   "train/total": 1.8236139379441738,
+   "grad/ce": 3.6707167625427246
+  },
+  "last": {
+   "train/ce": 1.3855962306261063,
+   "train/total": 1.3855962306261063,
+   "tokens_per_s": 16332.222262847832,
+   "s_per_step": 0.400374174118042,
+   "mem/max_allocated_gb": 36.57119274139404,
+   "mem/max_reserved_gb": 37.203125
+  },
+  "eval_last": {
+   "dev/train/ce": 1.014070392854368,
+   "test/train/ce": 0.7107760881980099,
+   "val/train/ce": 0.9041108358842264,
+   "drift/cka_mean": 0.9929183050990105,
+   "dev/c4/ce": 2.661556228351671,
+   "test/c4/ce": 2.7052864240679826,
+   "val/c4/ce": 2.68744982466836
+  },
+  "snapshots": [
+   "step_0000002",
+   "step_0000004"
+  ],
+  "final": true
+ },
+ "mse": {
+  "step1": {
+   "train/ce": 1.8236139379441738,
+   "train/mse": 0.0,
+   "train/total": 1.8236139379441738,
+   "grad/ce": 3.6707167625427246,
+   "grad/mse": 0.0
+  },
+  "last": {
+   "train/ce": 1.3885841071605682,
+   "train/mse": 0.03807360213249922,
+   "train/total": 1.3923914673738182,
+   "tokens_per_s": 13224.250747483436,
+   "s_per_step": 0.49447035789489746,
+   "mem/max_allocated_gb": 41.19486141204834,
+   "mem/max_reserved_gb": 42.3203125
+  },
+  "eval_last": {
+   "dev/train/ce": 1.0165316547646583,
+   "test/train/ce": 0.7117196882386768,
+   "val/train/ce": 0.9060218684487883,
+   "dev/train/mse": 0.028879611628272243,
+   "test/train/mse": 0.029672870459157622,
+   "val/train/mse": 0.029221362239980602,
+   "drift/cka_mean": 0.9932672865688801,
+   "dev/c4/ce": 2.6617880077408693,
+   "test/c4/ce": 2.7050564692982455,
+   "val/c4/ce": 2.687408201258388
+  },
+  "snapshots": [
+   "step_0000002",
+   "step_0000004"
+  ],
+  "final": true
+ },
+ "cka": {
+  "step1": {
+   "train/ce": 1.8236139379441738,
+   "train/cka": 0.0,
+   "train/total": 1.8236139379441738,
+   "grad/ce": 3.6707167625427246,
+   "grad/cka": 4.475661175007417e-09,
+   "grad/ratio_ce_over_cka": 820150726.1185029,
+   "grad/cos_ce_cka": 0.02441573366424789
+  },
+  "last": {
+   "train/ce": 1.3854144215583801,
+   "train/cka": 0.008305285358801484,
+   "train/total": 1.3862449500942602,
+   "tokens_per_s": 11088.012548857261,
+   "s_per_step": 0.5897359848022461,
+   "mem/max_allocated_gb": 40.95265197753906,
+   "mem/max_reserved_gb": 42.3203125
+  },
+  "eval_last": {
+   "dev/train/ce": 1.0139225659459206,
+   "test/train/ce": 0.7105562908952922,
+   "val/train/ce": 0.9039369160602596,
+   "dev/train/cka": 0.0074447342194616795,
+   "test/train/cka": 0.006194995017722249,
+   "val/train/cka": 0.006819864618591964,
+   "drift/cka_mean": 0.9931801371276379,
+   "dev/c4/ce": 2.6616049022721193,
+   "test/c4/ce": 2.7049617427357457,
+   "val/c4/ce": 2.687277426854795
+  },
+  "snapshots": [
+   "step_0000002",
+   "step_0000004"
+  ],
+  "final": true
+ },
+ "cka_mid": {
+  "step1": {
+   "train/ce": 1.8236139379441738,
+   "train/cka": 0.0,
+   "train/total": 1.8236139379441738,
+   "grad/ce": 3.6707167625427246,
+   "grad/cka": 1.882575695333344e-08,
+   "grad/ratio_ce_over_cka": 194983753.99416587,
+   "grad/cos_ce_cka": 0.06361844741568483
+  },
+  "last": {
+   "train/ce": 1.3848330676555634,
+   "train/cka": 0.006240277958568186,
+   "train/total": 1.3854570954514203,
+   "tokens_per_s": 12693.699910628457,
+   "s_per_step": 0.5151374340057373,
+   "mem/max_allocated_gb": 40.95265197753906,
+   "mem/max_reserved_gb": 42.359375
+  },
+  "eval_last": {
+   "dev/train/ce": 1.0133170706558272,
+   "test/train/ce": 0.7103173937337968,
+   "val/train/ce": 0.9034643311716735,
+   "dev/train/cka": 0.006676934892311692,
+   "test/train/cka": 0.004643283085897565,
+   "val/train/cka": 0.0056601089891046286,
+   "drift/cka_mean": 0.9931975975632668,
+   "dev/c4/ce": 2.661847102904378,
+   "test/c4/ce": 2.7050861088267544,
+   "val/c4/ce": 2.687449855102245
+  },
+  "snapshots": [
+   "step_0000002",
+   "step_0000004"
+  ],
+  "final": true
+ },
+ "cka_ema": {
+  "step1": {
+   "train/ce": 1.8236139379441738,
+   "train/cka": 0.0,
+   "train/total": 1.8236139379441738,
+   "grad/ce": 3.6707167625427246,
+   "grad/cka": 4.475661175007417e-09,
+   "grad/ratio_ce_over_cka": 820150726.1185029,
+   "grad/cos_ce_cka": 0.02441573366424789
+  },
+  "last": {
+   "train/ce": 1.3857368379831314,
+   "train/cka": 0.008194952737540007,
+   "train/total": 1.3865563332568853,
+   "tokens_per_s": 10947.413026783219,
+   "s_per_step": 0.5973100662231445,
+   "mem/max_allocated_gb": 46.48439884185791,
+   "mem/max_reserved_gb": 47.84765625
+  },
+  "eval_last": {
+   "dev/train/ce": 1.0142362190282757,
+   "test/train/ce": 0.7106262926843991,
+   "val/train/ce": 0.9041622332001014,
+   "dev/train/cka": 0.007286277133971453,
+   "test/train/cka": 0.0061154302675276995,
+   "val/train/cka": 0.006700853700749576,
+   "drift/cka_mean": 0.9931872859597206,
+   "drift_teacher/cka_mean": 0.9999861717224121,
+   "dev/c4/ce": 2.6617637453957506,
+   "test/c4/ce": 2.70508124314693,
+   "val/c4/ce": 2.6874129743060102
+  },
+  "snapshots": [
+   "step_0000002",
+   "step_0000004"
+  ],
+  "final": true
+ },
+ "resume_after_signal": {
+  "stopped_at": [
+   "stopped on SIGUSR1; resumable checkpoint at step 5"
+  ],
+  "max_abs_diff": {
+   "train/ce": 0.0003862306475639343,
+   "train/cka": 4.337425343692303e-05,
+   "lr": 0.0
+  }
+ },
+ "autoeval_jobs": [
+  {
+   "model": "smoke-autoeval@2",
+   "step": 2,
+   "args": [
+    "--suites",
+    "arc_challenge:mc::olmes",
+    "--limit",
+    "4",
+    "--out",
+    "logs/olmes-smoke"
+   ],
+   "returncode": 0,
+   "job": "33626575",
+   "error": null,
+   "time": "2026-11-16T23:59:11"
+  },
+  {
+   "model": "smoke-autoeval@4",
+   "step": 4,
+   "args": [
+    "--suites",
+    "arc_challenge:mc::olmes",
+    "--limit",
+    "4",
+    "--out",
+    "logs/olmes-smoke"
+   ],
+   "returncode": 0,
+   "job": "33626581",
+   "error": null,
+   "time": "2026-11-16T23:59:39"
+  },
+  {
+   "model": "smoke-autoeval",
+   "step": 6,
+   "args": [
+    "--suites",
+    "arc_challenge:mc::olmes",
+    "--limit",
+    "4",
+    "--out",
+    "logs/olmes-smoke"
+   ],
+   "returncode": 0,
+   "job": "33626582",
+   "error": null,
+   "time": "2026-11-16T23:59:46"
+  }
+ ]
+}

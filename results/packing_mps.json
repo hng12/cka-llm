@@ -1,0 +1,12 @@
+{
+ "prof-mps-cka-a": {
+  "tokens_per_s": 5342.949213453197,
+  "s_per_step": 14.20542620420456,
+  "max_reserved_gb": 62.666015625
+ },
+ "prof-mps-cka-b": {
+  "tokens_per_s": 5773.984864046361,
+  "s_per_step": 13.75285723209381,
+  "max_reserved_gb": 62.880859375
+ }
+}

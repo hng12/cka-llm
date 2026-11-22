@@ -1,0 +1,40 @@
+{
+ "cka_ema": {
+  "repeat_max_abs_diff": {
+   "train/ce": 0.0,
+   "train/cka": 0.0,
+   "grad_norm": 0.0
+  },
+  "resumed_max_abs_diff": {
+   "train/ce": 0.0,
+   "train/cka": 0.0,
+   "grad_norm": 0.0
+  },
+  "final_weights_repeat": 0.0,
+  "final_weights_resumed": 0.0,
+  "stopped": [
+   "stopped on SIGUSR1; resumable checkpoint at step 6"
+  ],
+  "s_per_step_strict": 2.4998031854629517,
+  "s_per_step_default": 1.5816073894500733
+ },
+ "cka": {
+  "repeat_max_abs_diff": {
+   "train/ce": 0.0,
+   "train/cka": 0.0,
+   "grad_norm": 0.0
+  },
+  "resumed_max_abs_diff": {
+   "train/ce": 0.0,
+   "train/cka": 0.0,
+   "grad_norm": 0.0
+  },
+  "final_weights_repeat": 0.0,
+  "final_weights_resumed": 0.0,
+  "stopped": [
+   "stopped on SIGUSR1; resumable checkpoint at step 6"
+  ],
+  "s_per_step_strict": 2.4736396074295044,
+  "s_per_step_default": 1.54703369140625
+ }
+}

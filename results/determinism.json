@@ -1,0 +1,112 @@
+{
+ "steps": 4,
+ "setup": "smoke data, global batch 16 (4 x 4), bf16, one H200",
+ "deterministic": {
+  "max_abs_diff_between_repeats": {
+   "ce": 0.0,
+   "cka": 0.0,
+   "grad_norm": 8.082389831542969e-05,
+   "params": 6.724148988723755e-06
+  },
+  "s_per_step": 1.1093776226043701,
+  "nondeterministic_ops": [
+   "Memory Efficient attention defaults to a non-deterministic algorithm. To explicitly enable determinism call torch.use_deterministic_algorithms(True, warn_only=False). (Triggered internally at /pytorch/aten/src/ATen/native/transformers/cuda/attention_backward.cu:900.)"
+  ]
+ },
+ "default": {
+  "max_abs_diff_between_repeats": {
+   "ce": 0.0,
+   "cka": 0.0,
+   "grad_norm": 0.0,
+   "params": 0.0
+  },
+  "s_per_step": 0.9990371863047282
+ },
+ "deterministic_vs_default": {
+  "ce": 0.0,
+  "cka": 0.0,
+  "grad_norm": 2.384185791015625e-07,
+  "params": 6.724148988723755e-06
+ },
+ "lambda0_vs_sft": {
+  "max_abs_diff": {
+   "ce": 0.0,
+   "grad_norm": 5.4836273193359375e-06,
+   "params": 6.780028343200684e-06
+  },
+  "s_per_step_sft": 0.7161392370859782,
+  "s_per_step_cka0": 1.0540026028951008
+ },
+ "first_step_losses": {
+  "cka": {
+   "ce": 1.8236139379441738,
+   "cka": 0.0,
+   "grad_norm": 3.8872461318969727
+  },
+  "sft": {
+   "ce": 1.8236139379441738,
+   "grad_norm": 3.886981964111328
+  }
+ },
+ "zero_at_init": {
+  "cka": {
+   "value": 0.0,
+   "grad_norm_blocks": 1.3400961229592667e-08
+  },
+  "cka_mid": {
+   "value": 0.0,
+   "grad_norm_blocks": 7.680561253664564e-08
+  },
+  "mse": {
+   "value": 0.0,
+   "grad_norm_blocks": 0.0
+  }
+ },
+ "cka_precision": {
+  "student": "checkpoints/lam-cka-c1-s0/final",
+  "one_minus_cka_median": 0.0009583244279529612,
+  "fp32_max_abs_error": 1.8510297239426876e-07,
+  "tf32_max_abs_error": 9.180304019196228e-07,
+  "bf16_autocast_old_max_abs_error": 0.000781095664704079,
+  "fp32_max_rel_error": 0.005568833302217332,
+  "tf32_max_rel_error": 0.0044035539935792555,
+  "bf16_autocast_old_max_rel_error": 11.314707661428262
+ },
+ "environment": {
+  "libraries": {
+   "python": "3.12.13",
+   "torch": "2.11.0+cu128",
+   "transformers": "5.19.0",
+   "tokenizers": "0.23.3",
+   "datasets": "5.1.0",
+   "numpy": "2.5.4",
+   "peft": "0.21.2",
+   "accelerate": "1.15.0",
+   "safetensors": "0.8.0",
+   "huggingface-hub": "2.2.0",
+   "wandb": "0.31.0",
+   "pyarrow": "26.0.0",
+   "cuda": "12.8",
+   "cudnn": 91900
+  },
+  "hardware": {
+   "host": "a1124u19n01.mghpcc.ycrc.yale.edu",
+   "platform": "Linux-5.14.0-570.140.1.el9_6.x86_64-x86_64-with-glibc2.34",
+   "cpus": 48,
+   "slurm_job_id": "33625069",
+   "argv": [
+    "scripts/check_determinism.py",
+    "--out",
+    "results/determinism.json"
+   ],
+   "runs_sharing_gpu": 1,
+   "gpu_memory_fraction": null,
+   "gpu": "NVIDIA H200",
+   "gpu_memory_gb": 139.8,
+   "gpu_capability": "9.0",
+   "driver": "580.178.04"
+  },
+  "git_commit": "0af2124a0b8eb8dcfd4692fafb358723c6f7df07"
+ },
+ "seconds": 47
+}
