@@ -1,0 +1,81 @@
+{
+ "cka_mid": {
+  "anchor_loss": "cka",
+  "step0_eval": {
+   "val/train/ce": 1.1821324140657827,
+   "val/train/cka": 0.0,
+   "drift/cka_mean": 1.0,
+   "val/c4/ce": 2.7504165528903637
+  },
+  "final_eval": {
+   "val/train/ce": 1.0944291325895326,
+   "val/train/cka": 0.004592712155543268,
+   "drift/cka_mean": 0.9927024133503437,
+   "val/c4/ce": 2.780672564396941
+  },
+  "step1": {
+   "train/ce": 1.3443450443446636,
+   "train/cka": 0.0,
+   "train/total": 1.3443450443446636,
+   "grad_norm": 1.48466157913208,
+   "grad/ce": 1.4363371133804321,
+   "grad/cka": 1.6387582846277837e-08,
+   "grad_weighted/ce": 1.4363371133804321,
+   "grad_weighted/cka": 1.5191289298499555e-08,
+   "grad/total_subset": 1.4351192712783813,
+   "grad/ratio_ce_over_cka": 87647893.33813632
+  },
+  "last": {
+   "lr": 0.0,
+   "train/ce": 1.190380748361349,
+   "train/cka": 0.0044013163424097,
+   "train/total": 1.194460768610763,
+   "grad_norm": 0.9138087034225464,
+   "s_per_step": 6.829683091905382,
+   "mem/max_allocated_gb": 57.34071111679077,
+   "mem/max_reserved_gb": 58.076171875
+  },
+  "grad_rows": 3,
+  "all_finite": true,
+  "anchor_zero_at_step0": true
+ },
+ "mse": {
+  "anchor_loss": "mse",
+  "step0_eval": {
+   "val/train/ce": 1.1821324140657827,
+   "val/train/mse": 0.0,
+   "drift/cka_mean": 1.0,
+   "val/c4/ce": 2.7504165528903637
+  },
+  "final_eval": {
+   "val/train/ce": 1.0931885630327314,
+   "val/train/mse": 0.029885604561907385,
+   "drift/cka_mean": 0.9934259802103043,
+   "val/c4/ce": 2.7762043772027276
+  },
+  "step1": {
+   "train/ce": 1.3443450443446636,
+   "train/mse": 0.0,
+   "train/total": 1.3443450443446636,
+   "grad_norm": 1.48605477809906,
+   "grad/ce": 1.4364820718765259,
+   "grad/mse": 0.0,
+   "grad_weighted/ce": 1.4364820718765259,
+   "grad_weighted/mse": 0.0,
+   "grad/total_subset": 1.436517596244812
+  },
+  "last": {
+   "lr": 0.0,
+   "train/ce": 1.189478563144803,
+   "train/mse": 0.029200393590144813,
+   "train/total": 1.2051591745027108,
+   "grad_norm": 0.9943175315856934,
+   "s_per_step": 6.144837723837958,
+   "mem/max_allocated_gb": 61.0902533531189,
+   "mem/max_reserved_gb": 64.34765625
+  },
+  "grad_rows": 3,
+  "all_finite": true,
+  "anchor_zero_at_step0": true
+ }
+}
