@@ -9,7 +9,7 @@ from ckallm.paths import ROOT
 from ckallm.training import Trainer, describe_run, run_group
 from tests.conftest import train_config
 
-DATA = "tulu3_sft | lr 2e-05, 1 ep | seed 0"
+DATA = "tulu3_sft | lr 3e-05, 2 ep | seed 0"
 EXPECTED = {
     "sft": f"SFT | {DATA}",
     "kl": f"SFT+KL(0.1) | {DATA}",
@@ -19,8 +19,8 @@ EXPECTED = {
     "cka_mid": f"SFT+CKA(0.1, mid) | {DATA}",
     "cka_dynamic": f"SFT+CKA(0.1, all) [ema_ratio] | {DATA}",
     "cka_ema": f"SFT+CKA(0.1, all) teacher=EMA(0.999) | {DATA}",
-    "lora": "LoRA-r16 SFT | tulu3_sft | lr 0.0002, 1 ep | seed 0",
-    "lora_cka": "LoRA-r16 SFT+CKA(0.1, all) | tulu3_sft | lr 0.0002, 1 ep | seed 0",
+    "lora": "LoRA-r16 SFT | tulu3_sft | lr 0.0002, 2 ep | seed 0",
+    "lora_cka": "LoRA-r16 SFT+CKA(0.1, all) | tulu3_sft | lr 0.0002, 2 ep | seed 0",
 }
 
 
@@ -33,8 +33,8 @@ def test_run_names_describe_each_method_config(method):
 def test_names_show_subset_seed_and_group():
     cfg = load_config(ROOT / "configs/train/cka.yaml",
                       ["seed=2", "data.train={name: tulu3_sft, select: {num_examples: 100000}}"])
-    assert describe_run(cfg) == "SFT+CKA(0.1, all) | tulu3_sft 100k | lr 2e-05, 1 ep | seed 2"
-    assert run_group(cfg) == "SFT+CKA(0.1, all) | tulu3_sft 100k | lr 2e-05, 1 ep"
+    assert describe_run(cfg) == "SFT+CKA(0.1, all) | tulu3_sft 100k | lr 3e-05, 2 ep | seed 2"
+    assert run_group(cfg) == "SFT+CKA(0.1, all) | tulu3_sft 100k | lr 3e-05, 2 ep"
 
 
 def test_wandb_offline_logging(chat_data, tmp_path, monkeypatch):

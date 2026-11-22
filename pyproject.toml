@@ -13,6 +13,7 @@ dependencies = [
     "pyyaml",
     "peft==0.21.2",   # LoRA adapters
     "wandb",          # experiment tracking (training metrics + config only)
+    "matplotlib>=3.8",
 ]
 
 [dependency-groups]

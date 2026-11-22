@@ -1,0 +1,17 @@
+# General web text for measuring retention of language-modelling ability:
+# 2,000 documents from C4 (English) validation, scored by next-token CE on
+# every token at each trainer evaluation (eval.data in a train config), split
+# into fixed development / test halves like every validation set. Evaluation
+# only: nothing here is trained on.
+name: c4_val
+source:
+  type: hf
+  path: allenai/c4
+  revision: 1588ec454efa1a09f29cd18ddd04fe05fc8653a2
+  data_files: en/c4-validation.00000-of-00008.json.gz   # 40 MB, one of 8 validation shards
+  split: train                                          # (a data_files load names its one split "train")
+select: {num_examples: 2000, seed: 0}
+format: {type: text, text_field: text, append_eos: true, chunk: false, min_length: 32}
+max_length: 4096
+too_long: truncate
+val_examples: all

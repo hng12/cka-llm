@@ -12,6 +12,23 @@ groups:
   # included; see results/RESULTS.md.
   instruct: [bbh:cot-v1::tulu, drop::llama3, gsm8k::tulu, ifeval::tulu,
              minerva_math::tulu, mmlu:cot::summarize, popqa::tulu, truthfulqa::tulu]
+  # Per-checkpoint evaluation of our post-training runs (pre-registered 2026-11-16,
+  # see configs/experiments/cka_main.yaml), always on every instance (--full).
+  # Retention: the base model's few-shot format, each task in one fixed answer
+  # format (the base model's better one: ARC-C mc 51.3 vs rc 46.8, HellaSwag rc
+  # 69.0 vs mc 41.7), so a format switch can't masquerade as forgetting; TriviaQA
+  # and Natural Questions are where Ai2's SFT forgets most. Learning: the
+  # post-trained protocol (chat template). Every instance is scored; which tasks tune and which
+  # are only reported is set in configs/experiments/cka_main.yaml (evaluation).
+  retention: [mmlu:mc::olmes, arc_challenge:mc::olmes, hellaswag:rc::olmes, triviaqa::olmes, naturalqs::olmes]
+  learning: [ifeval::tulu, gsm8k::tulu]
+  # Held-out retention, final models only (with TriviaQA from `retention`): OLMo 2's held-out
+  # benchmarks, never used to choose settings.
+  heldout: [agi_eval_english:1shot::olmes, mmlu_pro:mc::none]
+  # Held-out learning, final models only: the runnable part of Tulu 3's unseen suite
+  # (GPQA is gated on the Hub; BigCodeBench needs a code-execution sandbox). Chat template,
+  # zero-shot chain of thought, up to 2,048 generated tokens.
+  unseen: [agi_eval_english:0shot_cot::tulu3, mmlu_pro:0shot_cot::tulu3, deepmind_math:0shot_cot::tulu3]
 default_groups: [gen, mc]   # the base-model protocol; `instruct` is opt-in
 
 # OLMES's own olmo-2-1b-0425 alias sets max_length 4096; raw HF paths would
@@ -32,6 +49,7 @@ batch_size: 8
 # across batch sizes in our base-suite check (results/RESULTS.md §4.2).
 group_batch_size:
   instruct: 16
+  unseen: 4               # 2,048-token chain of thought: batch 16 OOMed an H100 (see below)
 # OLMES's HF generation keeps full-vocabulary scores for every generated token
 # (batch x generated length x 100k vocab), so long generations need smaller
 # batches: IFEval (2048 tokens) OOMed an 80 GB H100 at batch 16. Keep

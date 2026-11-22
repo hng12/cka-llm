@@ -31,6 +31,23 @@ def test_labels_cover_exactly_the_assistant_turns(tokenizer, chat_format):
     assert tokenizer.decode(row["input_ids"]).startswith(f"{tokenizer.bos_token}<|system|>\nBe brief.\n<|user|>\n")
 
 
+def test_unusual_conversations_follow_open_instruct(tokenizer, chat_format):
+    eos = tokenizer.eos_token
+
+    def labelled(msgs):
+        row, = chat_format.encode({"messages": msgs}, tokenizer, 4096)
+        return tokenizer.decode([t for t in row["labels"] if t != IGNORE])
+
+    # opens with an assistant turn: the whole turn is labelled
+    assert labelled([{"role": "assistant", "content": "I am OLMo."}]) == \
+        f"{tokenizer.bos_token}<|assistant|>\nI am OLMo.{eos}"
+    # consecutive assistant turns: labelled through to the next non-assistant turn
+    assert labelled([{"role": "user", "content": "Hi"}, {"role": "assistant", "content": "Hello."},
+                     {"role": "assistant", "content": "How can I help?"}, {"role": "user", "content": "Bye"}]) == \
+        f"Hello.{eos}\n<|assistant|>\nHow can I help?{eos}"
+    assert chat_format.encode({"messages": []}, tokenizer, 4096) == []
+
+
 def test_train_on_all_labels_every_token(tokenizer):
     fmt = FORMATS.build({"type": "chat", "chat_template": "configs/chat_templates/tulu.jinja", "train_on": "all"})
     fmt.setup(tokenizer, ROOT)

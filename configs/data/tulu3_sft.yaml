@@ -7,12 +7,16 @@ source:
   path: allenai/tulu-3-sft-olmo-2-mixture-0225
   revision: d91a0785ade02942520280fb484866fce41e448f
   split: train
+# Seeded shuffle of every conversation. The raw file is grouped by source (its
+# first 2,000 rows are all oasst1), so without it the held-out split below would
+# be one source. With seed 0 the held-out 2,000 are the same conversations as in
+# every `select: {num_examples: N, seed: 0}` subset (e.g. tulu3_sft_100k.yaml).
+select: {seed: 0}
 format:
   type: chat
   messages_field: messages
   chat_template: configs/chat_templates/tulu.jinja   # verbatim from OLMo-2-0425-1B-SFT
   train_on: assistant                                 # loss on assistant turns (open-instruct)
-max_length: 4096      # OLMo 2's context length
+max_length: 4096      # OLMo 2's context length (open-instruct --max_seq_length 4096)
 too_long: truncate
-val_examples: 2000
-# select: {num_examples: 100000, seed: 0}            # fixed subset for method comparisons
+val_examples: 2000    # held out from training (0.23% of the mixture; open-instruct trains on all)

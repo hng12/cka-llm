@@ -21,3 +21,7 @@ data/eval/hf_modules/
 data/eval/nltk_data/
 results/**/*-predictions.jsonl
 results/**/*-recorded-inputs.jsonl
+
+# train/eval overlap audit: benchmark texts (regenerable with scripts/audit_overlap.py dump)
+data/eval/overlap/
+results/**/olmes.log

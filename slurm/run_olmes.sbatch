@@ -1,5 +1,6 @@
 #!/bin/bash
-# OLMES benchmarks for one model in configs/models/registry.yaml; arguments go to
+# OLMES benchmarks for one model in configs/models/registry.yaml, or a finished
+# training run by name (checkpoints/<run>/final); arguments go to
 # scripts/run_olmes.py. Submit from the repo root:
 #   sbatch slurm/run_olmes.sbatch base                    # all suite groups
 #   sbatch slurm/run_olmes.sbatch sft --group mc

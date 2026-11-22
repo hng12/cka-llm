@@ -1,0 +1,272 @@
+"""Run a staged experiment (configs/experiments/*.yaml; see ckallm/experiments.py).
+
+    python scripts/experiment.py configs/experiments/cka_main.yaml list               # every run + status
+    python scripts/experiment.py configs/experiments/cka_main.yaml compute            # GPU-hour estimate
+    python scripts/experiment.py configs/experiments/cka_main.yaml submit noise_floor # sbatch a stage
+    python scripts/experiment.py configs/experiments/cka_main.yaml submit lambda --only cka --dry-run
+    python scripts/experiment.py configs/experiments/cka_main.yaml evaluate           # submit missing evals
+    python scripts/experiment.py configs/experiments/cka_main.yaml prune              # drop evaluated snapshots
+
+Before anything is submitted, every run the manifest can expand (all stages)
+is checked to differ only in the arm, its regulariser weight, the learning
+rate and the seed. Finished, running and queued runs are never resubmitted;
+training jobs past the 24 h limit checkpoint and resubmit themselves.
+Snapshots and final models submit their own evaluations (auto_eval);
+`evaluate` catches any that are missing (failed submission, failed job).
+"""
+
+import argparse
+import datetime
+import getpass
+import json
+import shutil
+import subprocess
+
+from ckallm.benchmarks.olmes import checkpoint_dir, load_yaml, suite_dir, OLMES_CONFIG
+from ckallm.experiments import all_runs, check_controlled, load_manifest, stage_runs
+from ckallm.paths import CHECKPOINTS, RESULTS, ROOT
+from ckallm.training import describe_run
+
+# Seconds per optimizer step on one H200 (batch 128, max length 4096, eval included),
+# measured on the 2026-11-15 pilot (100k subset; checkpoints/lam-*/metrics.jsonl).
+S_PER_STEP = {"sft": 5.9, "mse": 7.3, "cka_mid": 7.35, "cka": 8.0, "cka_ema": 8.4}
+EVAL_H100_HOURS = {"retention": 0.9, "learning": 0.5}   # per exported model, every instance
+MAX_EVAL_ATTEMPTS = 3   # automatic evaluation attempts per (model, arguments), the auto-eval included
+
+
+def queued() -> set[str]:
+    out = subprocess.run(["squeue", "-u", getpass.getuser(), "-h", "-o", "%j"], capture_output=True, text=True)
+    return set(out.stdout.split()) if out.returncode == 0 else set()
+
+
+def sbatch(args: list[str]) -> str:
+    out = subprocess.run(["sbatch", "--parsable", *args], cwd=ROOT, capture_output=True, text=True)
+    if out.returncode != 0:
+        raise SystemExit(f"sbatch {' '.join(args[:3])} ... failed: {out.stderr.strip()}")
+    return out.stdout.strip().split(";")[0]
+
+
+def progress(name: str) -> tuple[int, int | None]:
+    """(last logged step, total steps) of a run, from its own logs."""
+    run = CHECKPOINTS / name
+    step, total = 0, None
+    if (run / "run_info.jsonl").exists():
+        total = json.loads((run / "run_info.jsonl").read_text().splitlines()[-1]).get("total_steps")
+    if (run / "metrics.jsonl").exists():
+        lines = (run / "metrics.jsonl").read_text().splitlines()
+        step = json.loads(lines[-1])["step"] if lines else 0
+    return step, total
+
+
+def pack_dir(manifest: dict):
+    return RESULTS / "experiments" / manifest["name"] / "packs"
+
+
+def packs_of(manifest: dict) -> dict[str, list[str]]:
+    """run name -> names of the packs (multi-run GPU jobs) it belongs to."""
+    out = {}
+    for path in sorted(pack_dir(manifest).glob("*.json")):
+        if path.name.endswith(".state.json"):
+            continue
+        for run in json.loads(path.read_text())["runs"]:
+            out.setdefault(run["name"], []).append(path.stem)
+    return out
+
+
+def status(name: str, jobs: set[str], packs: dict | None = None) -> str:
+    if (CHECKPOINTS / name / "final" / "ckallm_run.json").exists():
+        return "finished"
+    step, total = progress(name)
+    active = f"train-{name}" in jobs or any(f"pack-{p}" in jobs for p in (packs or {}).get(name, []))
+    state = "queued/running" if active else ("stopped" if step else "not started")
+    return f"{state} {step}/{total}" if step else state
+
+
+def exports(name: str) -> list[str]:
+    """Model names of a run's exports: <run>@<step> snapshots, then <run> (final)."""
+    snaps = sorted((CHECKPOINTS / name / "snapshots").glob("step_*"))
+    out = [f"{name}@{int(p.name.split('_')[1])}" for p in snaps if (p / "config.json").exists()]
+    if (CHECKPOINTS / name / "final" / "config.json").exists():
+        out.append(name)
+    return out
+
+
+def eval_jobs(manifest: dict, final: bool) -> list[list[str]]:
+    """The run_olmes.py argument sets every export gets: the runs' own auto_eval jobs, plus
+    the manifest's final_eval jobs for final models (submitted by `evaluate`)."""
+    spec = manifest.get("common", {}).get("auto_eval") or {}
+    jobs = list(spec.get("jobs", [])) + (list(spec.get("final_jobs", [])) + list(manifest.get("final_eval", []))
+                                         if final else [])
+    return [j.split() if isinstance(j, str) else list(j) for j in jobs]
+
+
+def suites_of(args: list[str]) -> tuple[list[str], bool]:
+    groups = load_yaml(OLMES_CONFIG)["groups"]
+    suites = [s for i, a in enumerate(args) if a == "--group" for s in groups[args[i + 1]]]
+    if "--suites" in args:
+        i = args.index("--suites") + 1
+        while i < len(args) and not args[i].startswith("--"):
+            suites.append(args[i])
+            i += 1
+    return suites, "--full" in args
+
+
+def eval_done(model: str, args: list[str]) -> bool:
+    suites, full = suites_of(args)
+    return all((suite_dir(model, s, full=full) / "metrics.json").exists() for s in suites)
+
+
+def main():
+    p = argparse.ArgumentParser()
+    p.add_argument("manifest")
+    sub = p.add_subparsers(dest="cmd", required=True)
+    ls = sub.add_parser("list")
+    ls.add_argument("stage", nargs="?")
+    cp = sub.add_parser("compute")
+    cp.add_argument("stage", nargs="?")
+    sb = sub.add_parser("submit")
+    sb.add_argument("stages", nargs="+")
+    sb.add_argument("--only", nargs="+", metavar="METHOD")
+    sb.add_argument("--runs-per-gpu", type=int, help="default: the manifest's packing.runs_per_gpu (else 1)")
+    sb.add_argument("--seeds", type=int, nargs="+")
+    sb.add_argument("--dry-run", action="store_true")
+    ev = sub.add_parser("evaluate")
+    ev.add_argument("--dry-run", action="store_true")
+    sub.add_parser("pending", help="exit 0 if any run is unfinished or any evaluation is queued or missing")
+    pr = sub.add_parser("prune")
+    pr.add_argument("--dry-run", action="store_true")
+    args = p.parse_args()
+
+    manifest = load_manifest(args.manifest)
+    runs = all_runs(manifest)
+    check_controlled(list(runs.values()))
+    jobs = queued()
+    packs = packs_of(manifest)
+    record = RESULTS / "experiments" / manifest["name"] / "submissions.jsonl"
+
+    if args.cmd in ("list", "compute"):
+        selected = [r for r in runs.values() if not args.stage or args.stage in r["stages"]]
+        steps = manifest["planned_steps"]
+        total_new = 0.0
+        for r in selected:
+            hours = S_PER_STEP[r["method"]] * steps / 3600
+            st = status(r["name"], jobs, packs)
+            new = 0.0 if st == "finished" else hours * (1 - progress(r["name"])[0] / steps)
+            total_new += new
+            if args.cmd == "list":
+                print(f"{r['name']:34s} {','.join(r['stages']):24s} {st:22s} {describe_run(r['cfg'])}")
+            else:
+                print(f"{r['name']:34s} {','.join(r['stages']):24s} {hours:5.1f} H200-h  remaining {new:5.1f}")
+        n_exports = len(selected) * 4
+        print(f"\n{len(selected)} runs; remaining training ~{total_new:.0f} H200-hours; evaluation of "
+              f"{n_exports} exports ~{n_exports * sum(EVAL_H100_HOURS.values()):.0f} H100-hours")
+        return
+
+    if args.cmd == "submit":
+        todo, seen = [], set()
+        for stage in args.stages:
+            for run in stage_runs(manifest, stage, args.seeds, args.only):
+                if run["name"] not in seen:
+                    seen.add(run["name"])
+                    todo.append({**run, "stage": stage})
+        check_controlled(list(runs.values()) + todo)
+        ready = []
+        for run in todo:
+            st = status(run["name"], jobs, packs)
+            if st == "finished" or st.startswith("queued"):
+                print(f"skip {run['name']}: {st}")
+            else:
+                ready.append(run)
+        packing = manifest.get("packing") or {}
+        k = args.runs_per_gpu or packing.get("runs_per_gpu", 1)
+        packable = set(packing.get("methods") or {r["method"] for r in ready})
+        # Longest expected runs together, so a pack's runs finish at about the same time; arms
+        # that gain nothing from sharing a GPU (packing.methods) get one each.
+        ready.sort(key=lambda r: (-S_PER_STEP[r["method"]], r["method"], r["seed"], r["lr"]))
+        shared = [r for r in ready if r["method"] in packable]
+        groups = [shared[i:i + k] for i in range(0, len(shared), k)] + \
+                 [[r] for r in ready if r["method"] not in packable]
+        record.parent.mkdir(parents=True, exist_ok=True)
+        pack_dir(manifest).mkdir(parents=True, exist_ok=True)
+        stamp = datetime.datetime.now().strftime("%m%d%H%M")
+        for i, group in enumerate(groups):
+            names = [r["name"] for r in group]
+            if args.dry_run:
+                print(f"would submit {'one GPU' if len(group) == 1 else f'one GPU for {len(group)} runs'}: "
+                      + "; ".join(f"{r['name']} ({describe_run(r['cfg'])})" for r in group))
+                continue
+            if len(group) == 1:
+                run = group[0]
+                job = sbatch([f"--job-name=train-{run['name']}", "slurm/train.sbatch", run["config"], "--set",
+                              *run["overrides"]])
+                pack = None
+            else:
+                pack = f"{'+'.join(sorted({r['stage'] for r in group}))}-{stamp}-{i}"
+                path = pack_dir(manifest) / f"{pack}.json"
+                path.write_text(json.dumps({"runs": [{"name": r["name"], "args": [r["config"], "--set", *r["overrides"]]}
+                                                     for r in group]}, indent=1) + "\n")
+                job = sbatch([f"--job-name=pack-{pack}", "slurm/train_pack.sbatch", str(path.relative_to(ROOT))])
+            print(f"{', '.join(names)}: job {job}" + (f" (pack {pack})" if pack else ""))
+            with open(record, "a") as f:
+                for run in group:
+                    f.write(json.dumps({"run": run["name"], "stage": run["stage"], "method": run["method"],
+                                        "lr": run["lr"], "c": run["c"], "weight": run["weight"], "seed": run["seed"],
+                                        "config": run["config"], "overrides": run["overrides"],
+                                        "describe": describe_run(run["cfg"]), "job": job, "pack": pack,
+                                        "submitted": datetime.datetime.now().isoformat(timespec="seconds")}) + "\n")
+        return
+
+    if args.cmd == "evaluate":   # at most MAX_EVAL_ATTEMPTS per (model, arguments): no endless retries
+        attempts_file = RESULTS / "experiments" / manifest["name"] / "eval_attempts.json"
+        attempts = json.loads(attempts_file.read_text()) if attempts_file.exists() else {}
+        for name in runs:
+            for model in exports(name):
+                for job_args in eval_jobs(manifest, final="@" not in model):
+                    key = f"{model} {' '.join(job_args)}"
+                    if eval_done(model, job_args) or f"olmes-{model}" in jobs:
+                        continue
+                    # the export's own auto-eval job counts as the first attempt
+                    if attempts.get(key, 1) >= MAX_EVAL_ATTEMPTS:
+                        print(f"giving up on {key}: {MAX_EVAL_ATTEMPTS} attempts without results (see logs/olmes-{model}-*.out)")
+                        continue
+                    if args.dry_run:
+                        print(f"would evaluate {key}")
+                        continue
+                    job = sbatch([f"--job-name=olmes-{model}", "slurm/run_olmes.sbatch", model, *job_args])
+                    attempts[key] = attempts.get(key, 1) + 1
+                    print(f"{key} -> {job}")
+        attempts_file.parent.mkdir(parents=True, exist_ok=True)
+        attempts_file.write_text(json.dumps(attempts, indent=1) + "\n")
+        return
+
+    if args.cmd == "pending":
+        attempts_file = RESULTS / "experiments" / manifest["name"] / "eval_attempts.json"
+        attempts = json.loads(attempts_file.read_text()) if attempts_file.exists() else {}
+        busy = [n for n in runs if status(n, jobs, packs) != "finished"]
+        for name in runs:
+            for model in exports(name):
+                for job_args in eval_jobs(manifest, final="@" not in model):
+                    key = f"{model} {' '.join(job_args)}"
+                    if not eval_done(model, job_args) and (f"olmes-{model}" in jobs or attempts.get(key, 1) < MAX_EVAL_ATTEMPTS):
+                        busy.append(key)
+        print(f"{len(busy)} pending" + (f": {', '.join(busy[:5])}" + (" ..." if len(busy) > 5 else "") if busy else ""))
+        raise SystemExit(0 if busy else 1)
+
+    if args.cmd == "prune":   # snapshot weights are only needed until every evaluation of them exists
+        for name in runs:
+            for model in exports(name):
+                if "@" not in model:
+                    continue
+                if all(eval_done(model, a) for a in eval_jobs(manifest, final=False)):
+                    path = checkpoint_dir(model)
+                    weights = [f for f in path.iterdir() if f.suffix == ".safetensors"]
+                    if weights:
+                        print(f"{'would delete' if args.dry_run else 'deleting'} weights of {model}")
+                        if not args.dry_run:
+                            for f in weights:
+                                f.unlink()
+                            shutil.rmtree(path / "adapter", ignore_errors=True)
+
+
+if __name__ == "__main__":
+    main()

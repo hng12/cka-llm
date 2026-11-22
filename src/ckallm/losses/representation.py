@@ -8,13 +8,35 @@ from torch.utils.checkpoint import checkpoint
 from ckallm.losses.base import LOSSES, Loss, resolve_layers, token_mask
 
 
+# Floor for ||K_x||_F^2 ||K_y||_F^2 of unit-norm inputs. Each factor is at least
+# 1/rank (>= ~5e-4 for OLMo 2 hidden states) unless the input is degenerate, so
+# the floor only ever guards 0/0. An additive eps (sqrt(xx*yy + eps), as before)
+# biased 1 - CKA(x, x) by up to ~3e-5 on real sequences: 1-10% of the anchor's
+# typical value, and a spurious gradient towards more anisotropic Grams.
+GRAM_FLOOR = 1e-30
+
+
+def float32(t: torch.Tensor):
+    """No autocast: under bf16 autocast the Gram products and their sums would be
+    rounded to bf16 (~3 significant digits), an error of ~1e-4 in 1 - CKA (measured on
+    the real model with student == teacher, 2026-11-16) against typical values of
+    ~2e-3. Every CKA here is computed in float32."""
+    return torch.autocast(t.device.type, enabled=False)
+
+
 def linear_cka(x: torch.Tensor, y: torch.Tensor, eps: float = 1e-8) -> torch.Tensor:
+    with float32(x):
+        return _linear_cka(x, y, eps)
+
+
+def _linear_cka(x: torch.Tensor, y: torch.Tensor, eps: float = 1e-8) -> torch.Tensor:
     """Linear CKA between representations x [n, d1] and y [n, d2] of the same n tokens.
 
     Columns are centred across tokens. CKA = <K_x, K_y>_F / (||K_x||_F ||K_y||_F)
     with Gram matrices K = X X^T, so 1 - CKA is the normalised Gram-matching
     distance. Computed as n x n Grams when n <= d, else via the equivalent
     feature form <K_x, K_y>_F = ||X^T Y||_F^2 (cheaper for long sequences).
+    CKA(x, x) = 1 exactly up to float rounding.
     """
     x = x.float() - x.float().mean(0, keepdim=True)
     y = y.float() - y.float().mean(0, keepdim=True)
@@ -27,10 +49,15 @@ def linear_cka(x: torch.Tensor, y: torch.Tensor, eps: float = 1e-8) -> torch.Ten
         xy, xx, yy = (kx * ky).sum(), (kx * kx).sum(), (ky * ky).sum()
     else:
         xy, xx, yy = (x.T @ y).square().sum(), (x.T @ x).square().sum(), (y.T @ y).square().sum()
-    return xy / torch.sqrt(xx * yy + eps)
+    return xy / torch.sqrt((xx * yy).clamp_min(GRAM_FLOOR))
 
 
 def masked_linear_cka(x: torch.Tensor, y: torch.Tensor, mask: torch.Tensor, eps: float = 1e-8) -> torch.Tensor:
+    with float32(x):
+        return _masked_linear_cka(x, y, mask, eps)
+
+
+def _masked_linear_cka(x: torch.Tensor, y: torch.Tensor, mask: torch.Tensor, eps: float = 1e-8) -> torch.Tensor:
     """Linear CKA for every row of a batch, over the tokens `mask` selects.
 
     x [B, T, d1], y [B, T, d2], mask [B, T] bool -> [B]; row b equals
@@ -51,10 +78,15 @@ def masked_linear_cka(x: torch.Tensor, y: torch.Tensor, mask: torch.Tensor, eps:
     else:
         xt, yt = x.transpose(1, 2), y.transpose(1, 2)
         xy, xx, yy = (xt @ y).square().sum((1, 2)), (xt @ x).square().sum((1, 2)), (yt @ y).square().sum((1, 2))
-    return xy / torch.sqrt(xx * yy + eps)
+    return xy / torch.sqrt((xx * yy).clamp_min(GRAM_FLOOR))
 
 
 class _HiddenLoss(Loss):
+    """Averaged over the selected layers (1/|S| sum over S), so the loss scale
+    does not depend on how many layers are anchored. After each call,
+    `layer_sums` holds the detached per-layer sums (same units as count()),
+    which the trainer logs per layer."""
+
     needs_teacher = True
     needs_hidden = True
 
@@ -62,6 +94,7 @@ class _HiddenLoss(Loss):
         super().__init__(**base)
         self.layers = resolve_layers(layers, self.num_layers)
         self.positions = positions
+        self.layer_sums = None
 
 
 class _TokenwiseHiddenLoss(_HiddenLoss):
@@ -75,9 +108,10 @@ class _TokenwiseHiddenLoss(_HiddenLoss):
 
     def __call__(self, batch, student, teacher):
         mask = token_mask(batch, self.positions)
-        per_layer = [self.distance(student.hidden_states[k][mask].float(),
-                                   teacher.hidden_states[k][mask].float()) for k in self.layers]
-        return torch.stack(per_layer).mean(0).sum()
+        per_layer = torch.stack([self.distance(student.hidden_states[k][mask].float(),
+                                               teacher.hidden_states[k][mask].float()) for k in self.layers])
+        self.layer_sums = per_layer.detach().sum(1)
+        return per_layer.mean(0).sum()
 
 
 @LOSSES.register("mse")
@@ -138,7 +172,7 @@ class CKALoss(_HiddenLoss):
             k = min(self.max_tokens, mask.shape[1])
             mask = mask & (scores >= scores.topk(k, dim=1).values[:, -1:])
         valid = mask.sum(1) >= 2
-        total = student.last_hidden.new_zeros((), dtype=torch.float32)
+        per_layer = []
         for layer in self.layers:
             hs, ht = student.hidden_states[layer], teacher.hidden_states[layer]
             if self.granularity == "batch":
@@ -147,5 +181,7 @@ class CKALoss(_HiddenLoss):
                 cka = checkpoint(masked_linear_cka, hs, ht, mask, use_reentrant=False)
             else:
                 cka = masked_linear_cka(hs, ht, mask)
-            total = total + (1 - cka)[valid].sum()
-        return total / len(self.layers)
+            per_layer.append((1 - cka)[valid].sum())
+        per_layer = torch.stack(per_layer)
+        self.layer_sums = per_layer.detach()
+        return per_layer.mean()

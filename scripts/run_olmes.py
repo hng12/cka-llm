@@ -1,4 +1,5 @@
-"""Run the OLMo 2 OLMES suites on a model from configs/models/registry.yaml.
+"""Run the OLMo 2 OLMES suites on a model from configs/models/registry.yaml, or
+on a finished training run by its name (checkpoints/<run>/final).
 
     source envs/olmes/activate.sh
     python scripts/run_olmes.py base                    # base-model protocol (gen + mc groups)
@@ -20,13 +21,14 @@ import shutil
 import socket
 import subprocess
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))  # ckallm isn't installed in the OLMES env
 
 from ckallm.benchmarks.olmes import (OLMES_CONFIG, OLMES_RESULTS, REGISTRY,  # noqa: E402
-                                     launch_args, load_yaml, suite_dir)
+                                     launch_args, load_yaml, model_entry, suite_dir)
 
 
 def gpu_name() -> str | None:
@@ -50,9 +52,8 @@ def olmes_commit() -> str:
 def main():
     cfg = load_yaml(OLMES_CONFIG)
     groups = cfg["groups"]
-    registry = load_yaml(REGISTRY)
     p = argparse.ArgumentParser()
-    p.add_argument("model", help="entry in configs/models/registry.yaml")
+    p.add_argument("model", help="entry in configs/models/registry.yaml, or a training run name")
     p.add_argument("--group", choices=sorted(groups), action="append", help="suite group(s); default: default_groups in olmes.yaml")
     p.add_argument("--suites", nargs="+", help="explicit OLMES suites/tasks instead of groups")
     p.add_argument("--limit", type=int, help="instances per task (pipeline checks only)")
@@ -63,10 +64,15 @@ def main():
     p.add_argument("--batch-size", help="default from configs/benchmarks/olmes.yaml")
     p.add_argument("--out", type=Path, default=OLMES_RESULTS)
     p.add_argument("--force", action="store_true", help="rerun suites that already have results")
+    p.add_argument("--parallel", type=int, default=1,
+                   help="suites evaluated at once on the GPU (each its own OLMES process; a 1B model "
+                        "leaves most of the GPU idle, so 3 cut a model's evaluation time)")
     args = p.parse_args()
 
-    if args.model not in registry:
-        p.error(f"{args.model!r} is not in {REGISTRY}")
+    try:
+        entry = model_entry(args.model)
+    except KeyError as e:
+        p.error(str(e))
     if args.full and args.limit:
         p.error("--full and --limit are exclusive")
     if args.limit == 1:
@@ -76,11 +82,17 @@ def main():
     args.out = args.out.resolve()  # OLMES runs with cwd=<suite dir>
     gpu = gpu_name()
 
-    for suite in suites:
+    # Several OLMES processes share the GPU: without expandable segments, PyTorch's cache
+    # fragmented until generation suites ran out of memory (2026-11-17: 60 GB reserved, unused).
+    env = {**os.environ, "PYTORCH_CUDA_ALLOC_CONF": "expandable_segments:True"}
+    parallel = max(1, args.parallel)
+
+    def run_suite(suite: str) -> str | None:
+        """Evaluate one suite; returns an error message or None."""
         out = suite_dir(args.model, suite, args.seed, args.full, root=args.out)
         if (out / "metrics.json").exists() and not args.force:
             print(f"skip {suite}: {out}/metrics.json exists", flush=True)
-            continue
+            return None
         out.mkdir(parents=True, exist_ok=True)
         cmd = [sys.executable, "-m", "oe_eval.launch",
                *launch_args(args.model, suite, out, limit=10**9 if args.full else args.limit, seed=args.seed,
@@ -88,14 +100,16 @@ def main():
                                         or cfg.get("group_batch_size", {}).get(group_of.get(suite))),
                             gpus=1 if gpu else 0)]
         print(" ".join(cmd), flush=True)
+        log = open(out / "olmes.log", "a") if parallel > 1 else None   # parallel runs: one log each
         start = datetime.datetime.now()
-        rc = subprocess.run(cmd, cwd=out).returncode
+        rc = subprocess.run(cmd, cwd=out, stdout=log, stderr=subprocess.STDOUT, env=env).returncode if log \
+            else subprocess.run(cmd, cwd=out, env=env).returncode
         # OLMES's launcher always saves raw requests (it forwards "false" to a
         # type=bool flag); they are ~1 GB per model and fully regenerable.
         for f in out.glob("*-requests.jsonl"):
             f.unlink()
         info = {
-            "model": args.model, "registry_entry": registry[args.model], "suite": suite,
+            "model": args.model, "registry_entry": entry, "suite": suite,
             "limit": args.limit, "seed": args.seed, "full": args.full, "returncode": rc, "command": cmd,
             "olmes_commit": olmes_commit(), "code_commit": git_commit(),
             "host": socket.gethostname(), "gpu": gpu, "slurm_job_id": os.environ.get("SLURM_JOB_ID"),
@@ -104,8 +118,26 @@ def main():
         }
         (out / "run_info.json").write_text(json.dumps(info, indent=1) + "\n")
         if rc != 0 or not (out / "metrics.json").exists():
-            sys.exit(f"OLMES failed on {suite} (exit {rc}); see {out}")
+            return f"OLMES failed on {suite} (exit {rc}); see {out}"
         print(f"done {suite} -> {out}", flush=True)
+        return None
+
+    # Longest suites first, so parallel workers finish together.
+    longest = ["ifeval::tulu", "mmlu:mc::olmes", "triviaqa::olmes", "hellaswag:rc::olmes", "gsm8k::tulu"]
+    suites = sorted(suites, key=lambda s: longest.index(s) if s in longest else len(longest))
+    with ThreadPoolExecutor(max_workers=parallel) as pool:
+        errors = [e for e in pool.map(run_suite, suites) if e]
+    # A suite that ran out of GPU memory while sharing it gets one more try on its own.
+    oom = [s for s in suites if not (suite_dir(args.model, s, args.seed, args.full, root=args.out) / "metrics.json").exists()
+           and "OutOfMemoryError" in (suite_dir(args.model, s, args.seed, args.full, root=args.out) / "olmes.log").read_text(errors="replace")
+           if (suite_dir(args.model, s, args.seed, args.full, root=args.out) / "olmes.log").exists()]
+    if parallel > 1 and oom:
+        print(f"re-running alone after running out of GPU memory: {', '.join(oom)}", flush=True)
+        parallel = 1
+        retried = {s: run_suite(s) for s in oom}
+        errors = [e for e in errors if not any(f"on {s} " in e for s in oom)] + [e for e in retried.values() if e]
+    if errors:
+        sys.exit("\n".join(errors))
 
 
 if __name__ == "__main__":

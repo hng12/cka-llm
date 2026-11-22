@@ -1,0 +1,67 @@
+# PILOT (2026-11-15, superseded by configs/experiments/cka_main.yaml): regulariser-
+# strength sweep, MSE vs CKA (all layers) vs CKA (middle layers), with plain SFT as
+# lambda = 0, on a 100k subset for one epoch at lr 2e-5. Run with
+#   python scripts/sweep.py configs/sweeps/lambda.yaml [--submit]
+#
+# Controlled: every run trains the same base checkpoint on the same 100k
+# conversations, for the same steps, batch, learning rate and schedule,
+# precision and sequence length; for a given seed, in the same order. Runs differ
+# only in the regulariser and its weight (scripts/sweep.py checks this).
+#
+# Common scale. A raw lambda is not comparable across regularisers (1 - CKA is in
+# [0, 1]; relative MSE is not), so each method's weight is
+#     lambda = relative_weight x unit_weight,
+# where unit_weight is the lambda at which the representation drift of Ai2's
+# released SFT model (allenai/OLMo-2-0425-1B-SFT vs our base) would cost exactly
+# the cross-entropy it gained on held-out SFT data. relative_weight 1 = "drifting
+# as far as Ai2's SFT costs as much as it buys"; the same relative weight is the
+# same strength for every method. Measured by
+#   python scripts/measure_losses.py --student sft --teacher base \
+#       --losses configs/train/mse.yaml configs/train/cka.yaml configs/train/cka_mid.yaml \
+#       --sequences 196 --out results/calibration/sft_vs_base.json
+#
+# Evaluation of every run (chained after training):
+#   retention  base-model OLMES suite on every instance (--full): 20 tasks, of
+#              which the pre-registered retention average excludes GSM8K and
+#              BBH (skills the SFT mixture teaches); knowledge sub-average =
+#              Natural Questions, TriviaQA, Jeopardy (where Ai2's SFT forgets most)
+#   learning   held-out SFT cross-entropy (val/train/ce, 2k conversations, logged
+#              by the trainer) and IFEval + GSM8K with the chat template
+# Each method's best weight is then the most-retaining one whose learning stays
+# within the acceptable limit of plain SFT; those get seeds 1 and 2:
+#   python scripts/sweep.py configs/sweeps/lambda.yaml --seeds 1 2 --only sft mse:R cka:R cka_mid:R --submit
+
+# Measured 2026-11-15 on 196 held-out conversations (results/calibration/sft_vs_base.json):
+# CE gain 0.410 nats; relative MSE 0.200; 1 - CKA 0.0429 (all layers), 0.0467 (mid).
+
+name: lam
+seeds: [0]
+relative_weights: [0.03, 0.1, 0.3, 1, 3, 10]
+
+methods:
+  sft: {config: configs/train/sft.yaml}
+  mse: {config: configs/train/mse.yaml, weight_key: losses.1.weight, unit_weight: 2.05}
+  cka: {config: configs/train/cka.yaml, weight_key: losses.1.weight, unit_weight: 9.57}
+  cka_mid: {config: configs/train/cka_mid.yaml, weight_key: losses.1.weight, unit_weight: 8.78}
+
+common:                       # --set overrides for every run
+  data.train: configs/data/tulu3_sft_100k.yaml
+  # The pilot ran before the defaults moved to Ai2's 1B recipe (2026-11-16):
+  optim.lr: 2.0e-5
+  train.epochs: 1
+  eval.every: 200
+  eval.max_batches: null      # all 2k held-out conversations at every evaluation
+  loggers.0.tags: [lambda-sweep]
+
+eval:                         # run_olmes.py arguments; one job each, after training succeeds
+  - --full                                  # retention: base-model suite, every instance (~3.3 H100-h)
+  - --suites ifeval::tulu gsm8k::tulu       # learning: chat-template tasks (~0.5 H100-h)
+
+analysis:                     # pre-registered 2026-11-15, before any sweep results
+  # 18 of the 20 base-suite tasks: all but GSM8K and BBH, which the SFT mixture teaches
+  retention: [mmlu:mc::olmes, arc_challenge::olmes, arc_easy::olmes, boolq::olmes, csqa::olmes,
+              hellaswag::olmes, openbookqa::olmes, piqa::olmes, socialiqa::olmes, winogrande::olmes,
+              coqa::olmes, squad::olmes, jeopardy::olmes, naturalqs::olmes, drop::olmes,
+              agi_eval_english:1shot::olmes, mmlu_pro:mc::none, triviaqa::olmes]
+  knowledge: [naturalqs::olmes, triviaqa::olmes, jeopardy::olmes]
+  learning: [ifeval::tulu, gsm8k::tulu]        # plus val/train/ce from training

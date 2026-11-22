@@ -8,9 +8,11 @@ SOURCES = Registry("data source")
 
 
 @SOURCES.register("hf")
-def hf_source(path: str, split: str = "train", name: str | None = None, revision: str | None = None):
-    """A Hugging Face Hub dataset, pinned by commit `revision` for reproducibility."""
-    return datasets.load_dataset(path, name, split=split, revision=revision)
+def hf_source(path: str, split: str = "train", name: str | None = None, revision: str | None = None,
+              data_files=None):
+    """A Hugging Face Hub dataset, pinned by commit `revision` for reproducibility.
+    data_files picks files inside the repo (e.g. one shard of a large corpus)."""
+    return datasets.load_dataset(path, name, split=split, revision=revision, data_files=data_files)
 
 
 @SOURCES.register("files")

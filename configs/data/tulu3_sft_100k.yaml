@@ -1,0 +1,6 @@
+# Fixed 100k-conversation subset of the SFT mixture for method comparisons and
+# sweeps. Every run sees the same conversations (selection seed 0); a run's own
+# seed only changes their order. ~98k train / 2k val conversations, ~60M tokens
+# (~613 per conversation), ~760 optimizer steps per epoch at batch 128.
+inherit: tulu3_sft.yaml
+select: {num_examples: 100000, seed: 0}

@@ -40,7 +40,7 @@ def test_method_trains_and_exports(method, chat_data, tmp_path):
     assert [r["step"] for r in train] == [1, 2, 3]
     assert all(math.isfinite(v) for r in log for k, v in r.items() if k.startswith(("train/", "val/", "drift/")))
     # Step 1 is computed before any update, so every anchor equals its teacher.
-    for name in (k for k in train[0] if k.startswith("train/") and k != "train/ce"):
+    for name in (k for k in train[0] if k.startswith("train/") and k not in ("train/ce", "train/total")):
         assert train[0][name] == pytest.approx(0.0, abs=1e-4), name
     assert log[-1]["drift/cka_mean"] <= 1.0001
     assert (final / "config.json").exists() and (final / "ckallm_run.json").exists()
@@ -55,7 +55,7 @@ def test_second_data_stream(chat_data, text_data, tmp_path):
                        losses=[CE, {"type": "cka", "weight": 0.5, "stream": "anchor"}])
     Trainer(cfg, tmp_path / "run").fit()
     log = rows(tmp_path / "run")
-    assert "train/cka" in log[0] and "val/anchor/cka" in log[-1]
+    assert "train/cka" in next(r for r in log if "train/ce" in r) and "val/anchor/cka" in log[-1]
 
 
 def test_resume_matches_uninterrupted(chat_data, tmp_path):
@@ -95,3 +95,12 @@ def test_config_inheritance_and_overrides(tmp_path):
                                 "granularity": "sequence"}
     assert cfg["seed"] == 2 and cfg["batch"]["global_size"] == 128
     assert deep_merge({"a": {"b": 1, "c": 2}}, {"a": {"b": 3}}) == {"a": {"b": 3, "c": 2}}
+
+
+def test_finished_run_cleans_up_and_is_not_retrained(chat_data, tmp_path):
+    cfg = train_config(chat_data, checkpoint={"every": 2, "keep": 1})
+    final = Trainer(cfg, tmp_path / "run").fit()
+    assert not (tmp_path / "run" / "checkpoints").exists()     # resumable state deleted after export
+    logged = len(rows(tmp_path / "run"))
+    assert Trainer(cfg, tmp_path / "run").fit() == final       # resubmitting a finished run is a no-op
+    assert len(rows(tmp_path / "run")) == logged

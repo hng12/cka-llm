@@ -9,7 +9,7 @@ from pathlib import Path
 
 import yaml
 
-from ckallm.paths import CONFIGS, RESULTS
+from ckallm.paths import CHECKPOINTS, CONFIGS, RESULTS, ROOT
 
 REGISTRY = CONFIGS / "models" / "registry.yaml"
 OLMES_CONFIG = CONFIGS / "benchmarks" / "olmes.yaml"
@@ -29,10 +29,29 @@ def suite_dir(model: str, suite: str, seed: int | None = None, full: bool = Fals
     return root / model / (slug + ("_full" if full else ""))
 
 
+def checkpoint_dir(model: str) -> Path:
+    """checkpoints/<run>/final for a run name; checkpoints/<run>/snapshots/step_<N>
+    for "<run>@<N>" (an intermediate snapshot, at optimizer step N)."""
+    run, _, step = model.partition("@")
+    return CHECKPOINTS / run / (f"snapshots/step_{int(step):07d}" if step else "final")
+
+
+def model_entry(model: str) -> dict:
+    """The registry entry for `model`, or, for a training run name ("<run>" or
+    "<run>@<step>"), an entry pointing at its exported model."""
+    registry = load_yaml(REGISTRY)
+    if model in registry:
+        return registry[model]
+    path = checkpoint_dir(model)
+    if (path / "config.json").exists():
+        return {"path": str(path.relative_to(ROOT) if path.is_relative_to(ROOT) else path), "role": "ours"}
+    raise KeyError(f"{model!r} is neither in {REGISTRY} nor an exported run under {CHECKPOINTS}")
+
+
 def launch_args(model: str, suite: str, out_dir: Path, *, limit: int | None = None,
                 seed: int | None = None, batch_size: str | None = None, gpus: int = 0) -> list[str]:
-    """`python -m oe_eval.launch` arguments for one registry model and suite."""
-    entry = load_yaml(REGISTRY)[model]
+    """`python -m oe_eval.launch` arguments for one model (see model_entry) and suite."""
+    entry = model_entry(model)
     cfg = load_yaml(OLMES_CONFIG)
     model_args = dict(cfg["model_args"])
     if "peft" in entry:
@@ -72,6 +91,24 @@ def column_score(scores: dict, spec) -> float | None:
     if isinstance(spec, str):
         return scores.get(spec, {}).get("score")
     return scores.get(spec["task"], {}).get("metrics", {}).get(spec["metric"])
+
+
+# Suites whose paper protocol scores a 1000-instance subsample (results/RESULTS.md
+# section 4.1); every other suite already uses all instances.
+SUBSAMPLED = ("core_9mcqa__olmes", "olmo_2_generative__olmes")
+
+
+def full_scores(model: str, root: Path = OLMES_RESULTS) -> dict[str, dict]:
+    """All scores for a model on every instance: --full runs, plus paper-protocol
+    runs of suites that are not subsampled. Subsampled suites without a --full
+    run are left out rather than mixed in."""
+    scores = {}
+    for d in sorted((root / model).glob("*")):
+        if not (d / "metrics.json").exists() or "_seed" in d.name:
+            continue
+        if d.name.endswith("_full") or d.name not in SUBSAMPLED:
+            scores.update(read_scores(d))
+    return scores
 
 
 def model_scores(model: str, root: Path = OLMES_RESULTS) -> dict[str, dict]:

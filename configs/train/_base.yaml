@@ -2,15 +2,33 @@
 # override only what differs, so data order, seed, batch, schedule, precision and
 # sequence length stay identical across methods (the plan's controlled variables).
 # Any key can also be overridden on the command line: --set optim.lr=1e-5
+#
+# Optimisation follows Ai2's recipe for allenai/OLMo-2-0425-1B-SFT, verified
+# 2026-11-16 against open-instruct docs/olmo2.md (the 1B SFT command) and the
+# defaults of open_instruct/finetune.py at b09c1f2 (the version of 2025-04-18,
+# when that model was trained), with DeepSpeed's "auto" gradient clipping
+# resolved by accelerate 1.6 to 1.0:
+#   lr 3e-5, linear schedule, warmup ratio 0.03, weight decay 0.0, 2 epochs,
+#   max_seq_length 4096, effective batch 2 per GPU x 8 GPUs x 8 accumulation = 128,
+#   AdamW (torch defaults: betas 0.9/0.999, eps 1e-8), gradient clipping 1.0,
+#   bf16, BOS added, tulu chat template, loss on assistant tokens.
+# Deliberate differences (README, "Training recipe"): 2,000 conversations held
+# out for validation; one GPU with 8 x 16-sequence micro-batches instead of 64 x 2;
+# the loss averages over all labelled tokens of the 128-sequence step (open-instruct's
+# default "mean" averages within each 2-sequence micro-batch, then over micro-batches).
 
 run_name: null          # default: <config file name>_seed<seed>; outputs in checkpoints/<run_name>/
-seed: 0                 # torch/numpy/python RNGs
+seed: 0                 # Python, NumPy, PyTorch and CUDA generators (ckallm/training/repro.py)
 data_seed: null         # data order (null = seed); same data_seed => identical batches across methods
 resume: true            # continue from the latest checkpoint in the run directory
 build_data: true        # tokenise datasets on first use (else expect scripts/prepare_data.py output)
 precision: bf16         # bf16 autocast with fp32 master weights, or fp32
+tf32: true              # TF32 for float32 matmuls (under bf16 autocast only the CKA Gram products)
+determinism:            # see ckallm/training/repro.py and results/determinism.json
+  algorithms: false     # true: deterministic kernels + cuBLAS workspace (slower)
+  warn_only: true
 
-data:                   # named streams; losses pick one with `stream:` (default "train")
+data:                   # named training streams; losses pick one with `stream:` (default "train")
   train: configs/data/tulu3_sft.yaml
   # anchor: configs/data/<pretraining_text>.yaml   # e.g. a second stream for CKA anchoring
 
@@ -22,7 +40,7 @@ model:
   cudnn_attention: false                   # cuDNN re-plans per sequence length: CPU-bound
   adapter: null                             # e.g. {type: lora, r: 16, alpha: 32}
 
-teacher: null           # default: {type: frozen} (copy of model.init) if any loss needs one
+teacher: null           # default: {type: frozen} (copy of model.init, same dtype) if any loss needs one
 losses:
   - {type: ce}
 weighting: {type: fixed}
@@ -34,15 +52,15 @@ batch:
                         # same examples per step, far less padding (2.5x the throughput in our
                         # profile); or an int window of micro-batches, 1 = off
   pad_to_multiple_of: 64  # fewer distinct shapes for the GPU kernels; <=63 extra tokens/row
-# Measured on one H200 (2026-10-25, smoke slice): SFT 15.6k tokens/s at these settings
-# (1.1k with micro_size 4, no grouping, cuDNN attention).
+# Measured on one H200 (2026-11-15, 100k subset): SFT 5.9 s/step (15k tokens/s), MSE and
+# CKA-mid 7.3 s/step, CKA (all layers) 8.0 s/step, including evaluation.
 
 train:
-  epochs: 1
+  epochs: 2             # open-instruct --num_train_epochs 2
   max_steps: null       # overrides epochs when set
 
 optim:
-  lr: 2.0e-5            # OLMo 2's SFT learning rate for 7B (paper App. C); tune for 1B
+  lr: 3.0e-5            # open-instruct --learning_rate 3e-5 (OLMo 2 1B SFT)
   weight_decay: 0.0
   betas: [0.9, 0.999]
   eps: 1.0e-8
@@ -55,9 +73,24 @@ schedule:
 
 log: {every: 10}
 loggers:                # besides checkpoints/<run>/metrics.jsonl, which is always written
-  # Run names describe the setup, e.g. "SFT+CKA(0.1, all) | tulu3_sft 100k | lr 2e-05, 1 ep | seed 0",
+  # Run names describe the setup, e.g. "SFT+CKA(0.1, all) | tulu3_sft | lr 3e-05, 2 ep | seed 0",
   # grouped across seeds. Needs a one-time `wandb login` on a login node; without it, logs offline.
   - {type: wandb, entity: henry-ng-yale-university, project: cka}
-eval: {every: 200, max_batches: 50}      # validation losses on each stream's val split
-diagnostics: {drift: true}               # per-layer CKA to the starting model at each eval
-checkpoint: {every: 500, keep: 1}        # resumable state (~18 GB each for full fine-tuning)
+eval:                   # every validation split is scored on fixed dev (even rows) and test (odd) halves
+  every: 500            # steps; also at every snapshot and at the end
+  at_start: true        # also before the first step (the base model's values)
+  max_batches: null     # null = every validation example
+  data:                 # evaluation-only streams, scored by next-token CE on every token
+    c4: configs/data/c4_val.yaml            # general web text: retention of language modelling
+diagnostics:
+  drift: true           # per-layer CKA to the starting model at each eval
+  grad_norms_every: 0   # >0: per-loss gradient norms (and CE/regulariser ratio) every N steps
+  grad_subset: blocks   # parameters they are measured on: every transformer block
+checkpoint:
+  every: 1000           # resumable state (weights, optimizer, scheduler, RNG, data position, teacher)
+  keep: 1
+  keep_after_export: false  # resumable state (~18 GB) is deleted once final/ is exported;
+                            # rerunning a finished run (final/ exists) returns at once
+  snapshot_every_epochs: null   # e.g. 0.5: HF-format snapshots/step_N/ for benchmark evaluation
+auto_eval: null         # {jobs: [...], final_jobs: [...]}: run_olmes.py argument sets, one sbatch
+                        # job each, submitted when a snapshot (jobs) or final/ (both) is exported

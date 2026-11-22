@@ -57,6 +57,8 @@ class ChatFormat(Format):
 
     def encode(self, example: dict, tokenizer, max_length: int) -> list[dict]:
         msgs = [{"role": m["role"], "content": m["content"]} for m in example[self.field]]
+        if not msgs:
+            return []
 
         def render(ms, generation_prompt=False):
             return tokenizer.apply_chat_template(ms, tokenize=False, add_generation_prompt=generation_prompt)
@@ -64,13 +66,25 @@ class ChatFormat(Format):
         text = render(msgs)
         spans = []
         if self.train_on == "assistant":
+            # As in open-instruct (Ai2's SFT code): label everything except each
+            # non-assistant turn, which is masked together with the assistant header
+            # that follows it. Unlike locating assistant turns directly, this also
+            # handles consecutive assistant turns and conversations that open with
+            # one (both occur in the Tulu 3 OLMo 2 mixture).
+            masked = []
             for i, m in enumerate(msgs):
-                if m["role"] != "assistant":
+                if m["role"] == "assistant":
                     continue
-                head, upto = render(msgs[:i], True), render(msgs[:i + 1])
-                if not (text.startswith(head) and text.startswith(upto)):
+                before = render(msgs[:i]) if i else ""
+                upto = render(msgs[:i + 1], i + 1 < len(msgs) and msgs[i + 1]["role"] == "assistant")
+                if not (text.startswith(before) and text.startswith(upto)):
                     raise ValueError("chat template is not prefix-stable; cannot locate assistant turns")
-                spans.append((len(head), len(upto)))
+                masked.append((len(before), len(upto)))
+            pos = 0
+            for a, b in [*masked, (len(text), len(text))]:
+                if a > pos:
+                    spans.append((pos, a))
+                pos = max(pos, b)
         enc = tokenizer(text, add_special_tokens=False, return_offsets_mapping=True)
         ids = enc["input_ids"]
         labels = list(ids) if self.train_on == "all" else _label_spans(ids, enc["offset_mapping"], spans)

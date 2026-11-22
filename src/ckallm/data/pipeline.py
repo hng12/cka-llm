@@ -8,7 +8,7 @@ A data config (configs/data/*.yaml):
     format: {type: chat, chat_template: configs/chat_templates/tulu.jinja}
     max_length: 4096
     too_long: truncate                           # or drop
-    val_examples: 2000
+    val_examples: 2000                           # or "all": an evaluation-only dataset
 
 The processed dataset is cached under data/processed/<name>-<fingerprint>/,
 where the fingerprint covers the config, tokenizer and chat template, so any
@@ -64,12 +64,14 @@ def build_dataset(cfg: dict, tokenizer, num_proc: int | None = None, root: Path 
 
     ds = raw.map(encode, batched=True, remove_columns=raw.column_names,
                  num_proc=num_proc or min(8, os.cpu_count() or 1), desc=f"tokenising {cfg['name']}")
-    n_val = min(cfg.get("val_examples", 0), len(ds) // 10)
-    splits = {"val": ds.select(range(n_val)), "train": ds.select(range(n_val, len(ds)))}
+    n_val = len(ds) if cfg.get("val_examples") == "all" else min(cfg.get("val_examples", 0), len(ds) // 10)
+    splits = {"val": ds.select(range(n_val)),
+              "train": ds.select(range(n_val, len(ds))) if n_val < len(ds) else ds.select([])}
 
     tmp = out.with_name(out.name + ".partial")
     for name, split in splits.items():
-        split.save_to_disk(str(tmp / name))
+        if len(split):   # an empty split (evaluation-only data) can't be reloaded; load_dataset recreates it
+            split.save_to_disk(str(tmp / name))
     stats = {name: {"examples": len(s), "tokens": int(sum(s["length"])),
                     "label_tokens": int(sum(s["n_labels"])),
                     "max_length": int(max(s["length"], default=0)),
@@ -94,5 +96,8 @@ def load_dataset(cfg: dict, tokenizer, build: bool = True) -> tuple[datasets.Dat
         out = processed_dir(cfg, tokenizer)
     if not (out / "manifest.json").exists():
         raise FileNotFoundError(f"{out} not built; run scripts/prepare_data.py first")
-    train, val = (datasets.load_from_disk(str(out / s)) for s in ("train", "val"))
-    return train, val, json.loads((out / "manifest.json").read_text())
+    train, val = (datasets.load_from_disk(str(out / s)) if (out / s).exists() else None for s in ("train", "val"))
+    train = train if train is not None else val.select([])
+    manifest = json.loads((out / "manifest.json").read_text())
+    manifest["dir"] = str(out.relative_to(ROOT) if out.is_relative_to(ROOT) else out)
+    return train, val, manifest

@@ -70,8 +70,9 @@ def train_config(train_data: dict, **overrides) -> dict:
         "batch": {"global_size": 8, "micro_size": 4, "group_by_length": 1},
         "train": {"epochs": 1, "max_steps": 3},
         "optim": {"lr": 1e-3},
-        "log": {"every": 1}, "eval": {"every": 0, "max_batches": 2},
+        "log": {"every": 1}, "eval": {"every": 0, "max_batches": 2, "data": {}},
         "checkpoint": {"every": 0, "keep": 1}, "diagnostics": {"drift": True},
         "loggers": [], "run_name": "test",
     })
+    cfg["eval"]["data"] = {}     # no evaluation-only streams (the base config's C4) unless a test adds them
     return deep_merge(cfg, overrides)

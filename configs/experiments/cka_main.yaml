@@ -1,0 +1,119 @@
+# The main CKA post-training experiment: plain SFT vs SFT + an anchor to the
+# frozen base model (CKA on all layers, CKA on the middle layers, relative MSE),
+# OLMo-2-0425-1B on the full OLMo 2 Tulu 3 SFT mixture with Ai2's 1B SFT recipe.
+#
+#   python scripts/experiment.py configs/experiments/cka_main.yaml list|compute
+#   python scripts/experiment.py configs/experiments/cka_main.yaml submit <stage>
+#   python scripts/experiment.py configs/experiments/cka_main.yaml evaluate
+#   python scripts/report.py configs/experiments/cka_main.yaml            # tables + plots
+#
+# Controlled (checked before every submission): every run starts from the same
+# base checkpoint, trains on the same 859,812 conversations for the same 13,434
+# optimizer steps (2 epochs, 1.05B tokens, batch 128), with the same optimizer,
+# schedule, precision, hardware (one H200) and evaluation; runs with the same
+# seed see the same batches in the same order. Runs differ only in the arm, its
+# regulariser weight, the learning rate and the seed.
+#
+# Compute. The three anchored arms are matched on compute with one another:
+# each runs the same frozen-teacher forward pass on every micro-batch (CKA on
+# 16 layers adds ~10% wall-clock over MSE / CKA-mid for its Gram products).
+# Plain SFT skips the teacher (~25% fewer FLOPs); every arm sees the same
+# tokens and takes the same optimizer steps. Each anchored arm gets the same
+# tuning budget: one learning rate (shared) and the same 5-point grid of
+# relative weights on its own calibrated scale.
+
+name: main
+planned_steps: 13434          # 2 x (859,812 // 128); checked against run_info at launch
+
+methods:                      # arm -> train config, where its weight lives
+  sft: {config: configs/train/sft.yaml}
+  cka: {config: configs/train/cka.yaml, weight_key: losses.1.weight}
+  cka_mid: {config: configs/train/cka_mid.yaml, weight_key: losses.1.weight}
+  mse: {config: configs/train/mse.yaml, weight_key: losses.1.weight}
+  # cka_ema: {config: configs/train/cka_ema.yaml, weight_key: losses.1.weight}  # later: needs its own calibration
+# A run's weight is c x lambda_ref (c = relative weight, the same scale for every
+# arm). lambda_ref = median ||grad CE|| / ||grad L_reg|| over 16 training batches
+# (2,048 conversations; each the full 128-sequence step gradient) on every
+# transformer block, at the pilot SFT student (761 steps of SFT, drift 1 - CKA
+# ~0.02 from the base), per arm: scripts/calibrate_lambda.py writes it here (a
+# methods.<arm>.lambda_ref number would override it):
+lambda_ref_file: results/calibration/grad_ratio_lam-sft-s0.json
+# Measured 2026-11-17: CKA 5.49 (IQR 4.98-5.83), CKA-mid 3.09 (2.44-3.45), MSE 1.79 (1.64-1.90).
+
+common:                       # --set overrides for every run
+  data.train: configs/data/tulu3_sft.yaml
+  eval.every: 1000                          # held-out SFT / C4 CE and drift (+ step 0 and every snapshot)
+  checkpoint.snapshot_every_epochs: 0.5     # snapshots at steps 3358, 6717, 10076 (+ final 13434)
+  diagnostics.grad_norms_every: 200         # per-loss gradient norms along every trajectory (~+1% compute)
+  loggers.0.tags: [cka-main]
+  auto_eval:                                # one H100 job per snapshot and final model, 3 suites at a time
+    jobs: ["--group retention --group learning --full --parallel 3"]
+
+# Runs sharing one H200 (scripts/train_pack.py). The 2026-11-17 profile (results/packing.json)
+# measured 1.21x for two CKA runs, but in production (stages I-II, every run paired) a CKA pair
+# took 15.9-17 s/step per run against 7.5-8.5 s/step for a CKA run alone, i.e. no gain, and paired
+# CKA runs ran out of their half of the GPU (66.4 GiB) right after the epoch boundary (step ~6721:
+# the epoch has 53,738 micro-batches, not a multiple of 8, so in epoch 2 a step's longest
+# micro-batch is no longer its first and the peak rises 62.1 -> 65.9 GiB). Since 2026-11-18 every
+# run gets its own GPU.
+packing: {runs_per_gpu: 1, methods: [cka, cka_mid, mse, cka_ema]}
+
+# Provisional values for stages I-II, fixed 2026-11-17 before the calibration result:
+# Ai2's learning rate, and the median of the c grid (so the stage I runs are reused
+# in stage III if the learning rate stays).
+provisional: {lr: 3.0e-5, c: {cka: 0.3, cka_mid: 0.3, mse: 0.3}}
+selected: {lr: null, c: {cka: null, cka_mid: null, mse: null}}   # filled in by the stages below
+
+stages:
+  # I. Noise floor: run-to-run variability at fixed hyperparameters (provisional lr and c).
+  noise_floor: {methods: [cka, sft], seeds: [0, 1, 2]}
+  # II. Learning-rate sensitivity, one seed (the 3e-5 runs are shared with stage I).
+  lr: {methods: [cka, sft], lr: [1.5e-5, 3.0e-5, 6.0e-5], seeds: [0]}
+  # III. Regulariser strength at the selected learning rate, one seed, same grid for
+  # every anchored arm (c = 0 is plain SFT).
+  lambda: {methods: [cka, cka_mid, mse], c: [0.03, 0.1, 0.3, 1, 3], seeds: [0], needs: [lr]}
+  # IV. Final comparison at the selected settings, matched seeds.
+  final: {methods: [sft, cka, cka_mid, mse], seeds: [0, 1, 2], needs: [lr, c]}
+
+# --- Evaluation and selection ------------------------------------------------------
+# Pre-registered 2026-11-16; split revised 2026-11-17 (before any result was used for a
+# choice) from per-instance dev/test halves to Ai2's practice: tune on development
+# benchmarks, report held-out ones (OLMo 2, arXiv:2501.00656, sec. 2.5 / Table 6: dev
+# MMLU, ARC-C, HellaSwag, WinoGrande, NQ, DROP; held-out AGIEval, GSM8K, MMLU-Pro,
+# TriviaQA. Tulu 3, arXiv:2411.15124, sec. 2.2 / 7: development vs unseen suites).
+evaluation:
+  tuning:                     # every instance; the only data used to choose lr and c
+    learning: [ifeval::tulu, gsm8k::tulu]                  # Tulu 3 development tasks (1,860)
+    retention: [mmlu:mc::olmes, arc_challenge:mc::olmes, hellaswag:rc::olmes, naturalqs::olmes]  # OLMo 2 dev (28,866)
+    likelihood:               # trainer evaluations at step 0, every 1,000 steps and every snapshot
+      learning: train/ce      # all 2,000 held-out SFT conversations, assistant tokens
+      retention: c4/ce        # all 1,981 C4 validation documents, every token
+  reporting:                  # never used for a choice
+    retention: [triviaqa::olmes, agi_eval_english:1shot::olmes, mmlu_pro:mc::none]   # OLMo 2 held-out
+    # (minus GSM8K, which the SFT data teaches). TriviaQA is scored at every snapshot,
+    # AGIEval and MMLU-Pro on final models; Tulu 3's unseen suite is added once verified.
+  scores:                     # composites in points (0-100)
+    learning: mean of IFEval (prompt-level loose) and GSM8K (exact match)
+    retention: mean of MMLU, ARC-C, HellaSwag, NQ (primary scores)
+    heldout_retention: mean of TriviaQA, AGIEval, MMLU-Pro (the primary reported outcome)
+  uncertainty: >-
+    training variability: per-seed values, mean, sample sd (N-1), paired differences against
+    plain SFT at the same seed; evaluation sampling: paired bootstrap over instances
+    (2,000 resamples)
+  final_reporting: >-
+    everything above on the final models, plus the full OLMo 2 base suite (--full) and the
+    post-trained suite (--group instruct) on the final models of stage IV
+
+final_eval: ["--group heldout --full --parallel 2"]   # extra jobs for final models (scripts/experiment.py evaluate)
+
+selection:
+  lr: >-
+    keep 3e-5 (Ai2's recipe) unless another learning rate is better for CKA on the learning
+    and retention tuning scores by more than 2 seed standard deviations (stage I), and not
+    worse for SFT by more than 1 sd; otherwise differences are reported as noise
+  c: >-
+    per arm, the c with the highest retention tuning score whose learning stays within the
+    acceptable limit of plain SFT at the same lr and seed. PROVISIONAL limit (to be confirmed
+    by the user before stage III results): learning score at most 1.0 point below SFT and
+    held-out SFT CE at most 0.02 nats above SFT
+  checkpoint: the final model (no early stopping); snapshots are for trajectories only
