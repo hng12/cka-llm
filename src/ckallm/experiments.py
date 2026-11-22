@@ -64,12 +64,11 @@ def stage_runs(manifest: dict, stage: str, seeds=None, only=None) -> list[dict]:
     """Every run of one stage: {name, method, lr, c, weight, seed, config, overrides, cfg}."""
     spec = manifest["stages"][stage]
     selected = manifest.get("selected") or {}
-    for need in spec.get("needs", []):
-        if need == "c":
-            missing = [m for m in spec["methods"]
-                       if "weight_key" in manifest["methods"][m] and (selected.get("c") or {}).get(m) is None]
-        else:
-            missing = [] if selected.get(need) is not None else [need]
+    for need in spec.get("needs", []):   # selected.<need>: one value, or one per arm
+        value = selected.get(need)
+        missing = [m for m in spec["methods"]
+                   if (need != "c" or "weight_key" in manifest["methods"][m])
+                   and (value.get(m) if isinstance(value, dict) else value) is None]
         if missing:
             raise SystemExit(f"stage {stage!r} needs selected.{need} ({', '.join(missing)}) in the manifest, "
                              f"decided by an earlier stage")
@@ -79,7 +78,7 @@ def stage_runs(manifest: dict, stage: str, seeds=None, only=None) -> list[dict]:
             if only and method not in only:
                 continue
             arm = manifest["methods"][method]
-            lrs = spec.get("lr") or [_choice(manifest, "lr")[0]]
+            lrs = spec.get("lr") or [_choice(manifest, "lr", method)[0]]
             weighted = "weight_key" in arm
             cs = (spec.get("c") or [_choice(manifest, "c", method)[0]]) if weighted else [None]
             if weighted and None in cs:

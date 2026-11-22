@@ -140,7 +140,7 @@ c = 0.3 for stages I–II (the grid median) was fixed before the calibration res
 |---|---|---|
 | I noise floor | CKA s0–2, SFT s0–2 (lr 3e-5, c 0.3) | 156 |
 | II learning rate | CKA, SFT at 1.5e-5 and 6e-5, s0 | 104 |
-| III λ | CKA (4 new), CKA-mid (5), MSE (5), s0 | 393 |
+| III λ (superseded 2026-11-22 by the curves, §10) | CKA (4 new), CKA-mid (5), MSE (5), s0 | 393 |
 | IV final | 2 new seeds per anchored arm (+2 for CKA if c ≠ 0.3) | 109–169 |
 | total | ~31–33 runs | ~760–820 |
 
@@ -186,14 +186,14 @@ Sampling error of one model's score: retention composite ≈ 0.4 points, learnin
 Seed-to-seed spread at 0.5 epoch is of the same order or larger, so more seeds, not more
 evaluation items, are what sharpen the comparison.
 
-* Learning-rate rule: keep 3e-5 unless another rate is better for CKA on the learning and
-  retention tuning scores by > 2 seed sd (stage I) and not worse for SFT by > 1 sd.
-* λ rule: per arm, the c with the highest retention tuning score whose learning is within
-  the acceptable limit of SFT (provisional: ≤ 1.0 point on the learning score and ≤ 0.02
-  nats of held-out SFT CE) — to be confirmed by the user before stage III results.
-* Final: mean ± sd over 3 matched seeds, per-seed values, paired differences against SFT,
-  paired bootstrap intervals over instances; held-out retention is the primary reported
-  outcome; learning–retention curves over snapshots (every 0.5 epoch) and λ.
+Selection rules: see §10 (the curve comparison, since 2026-11-22). The original rules (a
+shared learning rate kept at 3e-5 unless CKA improved by > 2 seed sd, then per arm the c
+with the best retention within an acceptable learning loss of SFT) were retired before any
+stage III run, for the reason given there.
+
+Final: mean ± sd over 3 matched seeds, per-seed values, paired differences against SFT,
+paired bootstrap intervals over instances; held-out retention is the primary reported
+outcome; learning–retention curves over snapshots (every 0.5 epoch).
 
 ## 9. Reference point (base model, step 0)
 
@@ -201,3 +201,41 @@ The base model exported like every run (bf16, tulu chat template; `checkpoints/b
 every instance, dev / test halves: IFEval 23.4 / 25.5, GSM8K (chat, CoT) 30.6 / 28.8,
 TriviaQA 54.4 / 54.9, Natural Questions 21.7 / 22.3 (MMLU, ARC-C, HellaSwag re-running after the
 config fix). Held-out SFT CE 1.182 and C4 CE 2.750 nats (every run's step-0 evaluation).
+
+## 10. Stages I–II results and the revised design (2026-11-22)
+
+**Results** (final models, every instance; `report.md`). At lr 3e-5, CKA (c = 0.3) minus SFT,
+paired by seed (3 seeds): learning −2.6 (IFEval −4.9, GSM8K −0.4), tuning retention +0.0,
+held-out retention +0.1, TriviaQA +1.2, NQ +0.6, C4 CE −0.019 nats; drift (mean CKA to the
+base) 0.992 vs 0.959. Seed sd: learning ≤ 0.5, retention ≤ 0.2 points. Lowering SFT's learning
+rate to 1.5e-5 (seed 0) gave learning −2.0, retention +0.6, held-out retention +0.9, TriviaQA
++2.9, C4 CE −0.083: SFT at 1.5e-5 beats CKA at 3e-5 on every score. CKA's effect grows with
+the learning rate (CKA − SFT retention: +0.0 at 1.5e-5, +0.1 at 3e-5, +1.3 at 6e-5).
+
+**Why the design changed.** The learning rate is itself a learning–retention dial, so a
+comparison at one shared learning rate mixes up the anchor's effect with "train more gently".
+Decided with the user on 2026-11-22, before any stage III run: compare arms by their
+learning–retention curves, and give every arm its own best settings.
+
+**Revised stages III–IV** (manifest `stages`, `selection`):
+
+* **III. Curves.** Every arm gets the same budget, 7 runs at seed 0. SFT turns its only dial,
+  lr ∈ {0.5, 1, 1.5, 2, 3, 4, 6}·1e-5. Each anchored arm turns both: the original weight grid
+  c ∈ {0.03, 0.1, 0.3, 1, 3} at lr 3e-5, and lr ∈ {1.5, 6}·1e-5 at c = 0.3. Six of the 28 are
+  stage I–II runs; 22 are new (SFT 4, CKA 4, CKA-mid 7, MSE 7; ~590 H200-hours, one run per GPU).
+* **Analysis.** An arm's frontier is its runs that no other run of the same arm beats on both
+  learning and retention (tuning sets). Retention is read off each frontier by linear
+  interpolation at matched learning levels; one arm beats another if its frontier retains
+  more at the same learning. Single-run differences below ~0.5 point are noise.
+* **Matched learning level** L\* = the highest learning score every arm reaches.
+* **IV. Final.** Per arm, the run with the highest retention among its curve runs with
+  learning ≥ L\* − 0.5, repeated with seeds 0–2. Primary outcome: held-out retention against
+  SFT at matched learning, paired by seed, with the learning scores shown to confirm the match.
+  This replaces the acceptable-learning-loss rule.
+* **Compute.** Every run sees the same data for the same 13,434 steps; every arm gets the same
+  number of tuning runs; GPU-hours per arm are reported (an anchored run costs ~1.3× an SFT run
+  for the frozen teacher's forward pass).
+* **Before launch.** CKA-mid and MSE had not trained in this experiment: a 30-step check of
+  each on the real data and weights (`scripts/jobs/check_arms.sh`, `results/arm_check.json`)
+  gates their 14 runs. Snapshot weights are deleted by the keeper once evaluated (disk).
+

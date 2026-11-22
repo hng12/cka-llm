@@ -32,15 +32,29 @@ def test_stages_expand_to_controlled_runs(manifest):
     check_controlled(runs)
 
 
-def test_later_stages_need_their_selections(manifest):
-    with pytest.raises(SystemExit, match="selected.lr"):
-        stage_runs(manifest, "lambda")
-    manifest["selected"]["lr"] = 3e-5
-    grid = stage_runs(manifest, "lambda")
-    assert len(grid) == 15 and {r["c"] for r in grid} == {0.03, 0.1, 0.3, 1.0, 3.0}
-    assert {r["weight"] for r in grid if r["method"] == "mse"} == {0.024, 0.08, 0.24, 0.8, 2.4}
-    with pytest.raises(SystemExit, match="selected.c"):
+def test_curves_give_every_arm_the_same_budget(manifest):
+    curves = {r["name"]: r for st in ("curve_sft", "curve_weight", "curve_lr") for r in stage_runs(manifest, st)}
+    per_arm = {m: sum(r["method"] == m for r in curves.values()) for m in ("sft", "cka", "cka_mid", "mse")}
+    assert per_arm == {"sft": 7, "cka": 7, "cka_mid": 7, "mse": 7}
+    assert {r["weight"] for r in curves.values() if r["method"] == "mse" and r["lr"] == 3e-5} == \
+        {0.024, 0.08, 0.24, 0.8, 2.4}
+    earlier = {r["name"] for st in ("noise_floor", "lr") for r in stage_runs(manifest, st)}
+    assert len(earlier & set(curves)) == 6       # stage I-II seed-0 runs are reused, not retrained
+    check_controlled(list(curves.values()))
+
+
+def test_final_stage_needs_per_arm_selections(manifest):
+    with pytest.raises(SystemExit, match=r"selected.lr \(sft, cka, cka_mid, mse\)"):
         stage_runs(manifest, "final")
+    manifest["selected"]["lr"] = {"sft": 2e-5, "cka": 3e-5, "cka_mid": 3e-5, "mse": 1.5e-5}
+    with pytest.raises(SystemExit, match=r"selected.c \(cka, cka_mid, mse\)"):
+        stage_runs(manifest, "final")
+    manifest["selected"]["c"] = {"cka": 0.1, "cka_mid": 0.3, "mse": 1}
+    final = stage_runs(manifest, "final")
+    assert len(final) == 12
+    assert {(r["method"], r["lr"]) for r in final} == {("sft", 2e-5), ("cka", 3e-5), ("cka_mid", 3e-5), ("mse", 1.5e-5)}
+    # selections never change what the finished stages were
+    assert {r["lr"] for r in stage_runs(manifest, "noise_floor")} == {3e-5}
 
 
 def test_implausible_calibration_is_rejected(manifest, tmp_path):
@@ -101,3 +115,30 @@ def test_suites_average_like_olmes(tmp_path):
         assert lo < centre < hi
         widths.append(hi - lo)
     assert widths[1] < 0.7 * widths[0]   # pooled: the noisy 20-instance subtask weighs 1/4, not 1/2
+
+
+def test_curve_frontier_matched_level_and_final_choice():
+    """The pre-registered stage III analysis (scripts/report.py) on hand-made curves."""
+    import importlib.util
+    spec_ = importlib.util.spec_from_file_location("report", ROOT / "scripts" / "report.py")
+    report = importlib.util.module_from_spec(spec_)
+    spec_.loader.exec_module(report)
+    pts = [(48.5, 45.8, "a"), (49.6, 42.2, "b"), (50.6, 45.2, "c"), (47.0, 45.5, "d")]
+    assert [p[2] for p in report.frontier(pts)] == ["a", "c"]          # b and d are beaten on both
+    assert report.interpolate(report.frontier(pts), 49.55) == pytest.approx(45.5)
+    assert report.interpolate(report.frontier(pts), 51.0) is None
+
+    manifest = {"methods": {"sft": {}, "cka": {}}}
+    runs, final = [], {}
+    for name, method, lr, c, learning, retention in [
+            ("s1", "sft", 1e-5, None, 46.0, 46.5), ("s2", "sft", 2e-5, None, 49.0, 45.6),
+            ("s3", "sft", 3e-5, None, 50.7, 45.2), ("k1", "cka", 3e-5, 1.0, 45.0, 46.9),
+            ("k2", "cka", 3e-5, 0.1, 48.8, 46.0), ("k3", "cka", 3e-5, 0.03, 49.6, 45.4)]:
+        runs.append({"name": name, "method": method, "lr": lr, "c": c, "weight": c, "seed": 0,
+                     "stages": ["curve_weight" if c else "curve_sft"]})
+        final[name] = {"learning": learning, "retention": retention, "retention_heldout": retention - 10}
+    lines, (_, _, lstar) = report.curve_section(manifest, runs, final)
+    assert lstar == pytest.approx(49.6)                                 # CKA's best learning < SFT's
+    text = "\n".join(lines)
+    # learning >= 49.1: SFT's best retention is s3 (s2 learns 49.0); CKA's is k3 (k2 learns 48.8)
+    assert "`selected.lr.sft: 3e-05`" in text and "`selected.c.cka: 0.03`" in text

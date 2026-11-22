@@ -5,9 +5,10 @@ trainer logs and the per-instance OLMES results.
     python scripts/report.py configs/sweeps/lambda.yaml            # the pilot -> results/experiments/lam/
 
 Writes report.md (stage tables), runs.csv (one row per exported model), and
-plots/: lr_sensitivity, lambda_sensitivity, seed_variability,
-learning_retention (benchmarks) and learning_retention_likelihood (held-out
-SFT vs C4 cross-entropy, every trainer evaluation).
+plots/: curves (each arm's learning-retention curve, stage III), lr_sensitivity,
+lambda_sensitivity, seed_variability, learning_retention (trajectories) and
+learning_retention_likelihood (held-out SFT vs C4 cross-entropy, every trainer
+evaluation).
 
 Evaluation follows Ai2's practice (OLMo 2 dev vs held-out benchmarks, Tulu 3
 development vs unseen suites): settings are chosen on every instance of the
@@ -43,7 +44,11 @@ LEARNING = ["ifeval::tulu", "gsm8k::tulu"]
 # SFT data teaches). TriviaQA is scored at every snapshot; AGIEval and MMLU-Pro on final models.
 HELDOUT = ["triviaqa::olmes", "agi_eval_english:1shot::olmes", "mmlu_pro:mc::none"]
 BASE = "base-chat"          # the base model exported with the chat template (scripts/export_model.py)
-COLORS = {"sft": "#4d4d4d", "cka": "#1f77b4", "cka_mid": "#2ca02c", "mse": "#d62728", "cka_ema": "#9467bd"}
+COLORS = {"sft": "#2a78d6", "cka": "#eb6834", "cka_mid": "#1baf7a", "mse": "#eda100", "cka_ema": "#e87ba4"}
+MARKERS = {"sft": "o", "cka": "s", "cka_mid": "^", "mse": "D", "cka_ema": "v"}
+INK, MUTED, GRID = "#2b2b2b", "#6b6b6b", "#e4e4e4"
+CURVE_STAGES = ("curve_sft", "curve_weight", "curve_lr")
+MATCH_TOLERANCE = 0.5   # points of learning (~ the seed sd of learning, stage I)
 
 
 def load_runs(spec_path: str) -> tuple[str, dict, list[dict]]:
@@ -216,68 +221,154 @@ def main():
                              f"[{fmt(ci_r[0], 1, True) if ci_r else '-'}, {fmt(ci_r[1], 1, True) if ci_r else '-'}] |")
             lines.append("")
 
-    lines += selection_section(spec, runs, final, noise)
+    curve_lines, curves = curve_section(spec, runs, final) if "stages" in spec else ([], None)
+    lines += curve_lines
     done = sum(final[r["name"]] is not None for r in runs)
     lines += [f"{done}/{len(runs)} runs have a final model.", ""]
     (out / "report.md").write_text("\n".join(lines) + "\n")
 
     plot_all(out / "plots", runs, final, traj, base, noise)
+    if curves is not None and any(curves[0].values()):
+        plot_curves(out / "plots", curves, final, base)
     print("\n".join(lines))
     print(f"wrote {out.relative_to(ROOT)}/report.md, runs.csv, plots/")
 
 
-def selection_section(spec, runs, final, noise) -> list[str]:
-    """The manifest's pre-registered rules applied to the tuning sets: recommendations only;
-    a person copies them into `selected:` (stages III-IV are never launched automatically)."""
-    if "stages" not in spec:
-        return []
-    def val(r, k):
+def frontier(points):
+    """[(learning, retention, run)] -> the points no other point beats on both, by learning."""
+    out, best = [], -math.inf
+    for p in sorted(points, key=lambda p: (-p[0], -p[1])):   # most learning first
+        if p[1] > best:
+            out.append(p)
+            best = p[1]
+    return out[::-1]
+
+
+def interpolate(front, level):
+    """Value on a frontier [(learning, value, run)] at a learning level: linear between the
+    neighbouring frontier runs; None outside the frontier's learning range."""
+    if len(front) == 1:
+        return front[0][1] if math.isclose(front[0][0], level) else None
+    for (x0, y0, _), (x1, y1, _) in zip(front, front[1:]):
+        if x0 <= level <= x1:
+            return y0 + (y1 - y0) * (level - x0) / (x1 - x0) if x1 > x0 else max(y0, y1)
+    return None
+
+
+def curve_section(spec, runs, final):
+    """Stage III: each arm's learning-retention curve at seed 0, the matched learning level L*
+    and the pre-registered stage IV choice (manifest `selection`). Recommendations only: a
+    person copies them into `selected:` (stage IV is never launched automatically)."""
+    curve = [r for r in runs if r["seed"] == 0 and any(st in CURVE_STAGES for st in r["stages"])]
+    if not curve:
+        return [], None
+    order = list(spec["methods"])
+    arms = sorted({r["method"] for r in curve}, key=order.index)
+
+    def get(r, key):
         m = final.get(r["name"])
-        return None if m is None else m.get(k)
-    out = ["## Selections (pre-registered rules on the tuning sets; recommendations)", ""]
-    ref_lr = (spec.get("provisional") or {}).get("lr")
-    lr_runs = [r for r in runs if "lr" in r["stages"]]
-    sd = {m: {k: (noise.get(m, {}).get(k) or {}).get("sd") for k in ("learning", "retention")}
-          for m in ("cka", "sft")}
-    if lr_runs and ref_lr is not None:
-        def at(method, lr, key):
-            return next((val(r, key) for r in lr_runs if r["method"] == method and r["lr"] == lr), None)
-        best, notes = ref_lr, []
-        for lr in sorted({r["lr"] for r in lr_runs} - {ref_lr}):
-            d = {(m, k): (None if at(m, lr, k) is None or at(m, ref_lr, k) is None else at(m, lr, k) - at(m, ref_lr, k))
-                 for m in ("cka", "sft") for k in ("learning", "retention")}
-            if any(v is None for v in d.values()) or any(sd[m][k] is None for m in sd for k in sd[m]):
-                notes.append(f"lr {lr:g}: incomplete (needs stage I sd and every run's dev scores)")
-                continue
-            better = all(d[("cka", k)] > 2 * sd["cka"][k] for k in ("learning", "retention"))
-            not_worse = all(d[("sft", k)] > -sd["sft"][k] for k in ("learning", "retention"))
-            notes.append(f"lr {lr:g} vs {ref_lr:g}: CKA Δlearning {d[('cka', 'learning')]:+.2f}, Δretention "
-                         f"{d[('cka', 'retention')]:+.2f} (2 sd: {2 * sd['cka']['learning']:.2f}, "
-                         f"{2 * sd['cka']['retention']:.2f}); SFT Δ {d[('sft', 'learning')]:+.2f}, "
-                         f"{d[('sft', 'retention')]:+.2f} -> {'switch' if better and not_worse else 'keep'}")
-            if better and not_worse:
-                best = lr
-        out += [f"- **lr**: recommend `selected.lr: {best:g}`", *[f"  - {n}" for n in notes]]
-    lam = [r for r in runs if "lambda" in r["stages"]]
-    if lam:
-        for method in sorted({r["method"] for r in lam}):
-            sft = next((r for r in runs if r["method"] == "sft" and r["seed"] == 0 and r["lr"] == lam[0]["lr"]), None)
-            if sft is None or val(sft, "learning") is None:
-                out.append(f"- **c ({method})**: needs the SFT run at this learning rate")
-                continue
-            ok = []
-            for r in sorted((r for r in lam if r["method"] == method), key=lambda r: r["c"]):
-                dl = None if val(r, "learning") is None else val(r, "learning") - val(sft, "learning")
-                dce = None if val(r, "sft_ce") is None or val(sft, "sft_ce") is None else \
-                    val(r, "sft_ce") - val(sft, "sft_ce")
-                if dl is not None and dce is not None and dl >= -1.0 and dce <= 0.02 and val(r, "retention") is not None:
-                    ok.append((val(r, "retention"), r["c"]))
-            out.append(f"- **c ({method})**: " + (f"recommend `{max(ok)[1]:g}` (dev retention {max(ok)[0]:.1f}); "
-                                                  f"within the provisional limit: {sorted(c for _, c in ok)}" if ok
-                                                  else "no c within the provisional limit yet"))
-    out += ["", "Provisional limit (manifest `selection.c`): learning ≥ SFT − 1.0 point and held-out SFT CE "
-            "≤ SFT + 0.02 nats; to be confirmed before stage III results are used.", ""]
-    return out
+        return None if m is None else m.get(key)
+
+    pts = {m: [(get(r, "learning"), get(r, "retention"), r) for r in curve if r["method"] == m
+               and get(r, "learning") is not None and get(r, "retention") is not None] for m in arms}
+    planned = {m: sum(r["method"] == m for r in curve) for m in arms}
+    complete = all(len(pts[m]) == planned[m] for m in arms)
+    fronts = {m: frontier(pts[m]) for m in arms}
+    lstar = min(max(p[0] for p in pts[m]) for m in arms) if all(pts[m] for m in arms) else None
+
+    lines = ["## Curves (stage III): learning vs retention per arm", "",
+             "Each arm's runs at seed 0 (final models), tuning sets. A run is on the arm's frontier when no "
+             "other run of the same arm has both more learning and more retention. One arm beats another "
+             "when its frontier retains more at the same learning. Seed sd (stage I): learning ≤ 0.5, "
+             "retention ≤ 0.2 points, so single-run differences below ~0.5 point are noise.", "",
+             f"Runs with results: " + ", ".join(f"{m} {len(pts[m])}/{planned[m]}" for m in arms)
+             + ("" if complete else " (incomplete: everything below is provisional)"), "",
+             "| arm | lr | c | λ | learning | retention | held-out ret. | frontier |", "|---|---|---|---|---|---|---|---|"]
+    for m in arms:
+        on = {id(p[2]) for p in fronts[m]}
+        for l, ret, r in sorted(pts[m], key=lambda p: p[0]):
+            lines.append(f"| {m} | {r['lr']:g} | {fmt(r['c'], 2) if r['c'] is not None else '-'} | "
+                         f"{r['weight'] if r['weight'] is not None else '-'} | {fmt(l)} | {fmt(ret)} | "
+                         f"{fmt(get(r, 'retention_heldout'))} | {'✓' if id(r) in on else ''} |")
+    lines.append("")
+    if lstar is None:
+        return lines, (pts, fronts, None)
+
+    lines += [f"**Matched learning level L\* = {lstar:.1f}**: the highest learning score every arm reaches "
+              f"(the lowest of the arms' best learning scores).", "",
+              "Retention read off each frontier (linear between neighbouring frontier runs; - outside an "
+              "arm's range), and the difference from SFT:", "",
+              "| learning level | " + " | ".join(arms) + " | " + " | ".join(f"{m} − SFT" for m in arms if m != "sft")
+              + " |", "|" + "---|" * (1 + len(arms) + len(arms) - 1)]
+    for key, label in (("retention", "retention (tuning)"), ("retention_heldout", "held-out retention")):
+        for k in range(4):
+            level = lstar - k
+            vals = {m: interpolate([(l, get(r, key) if key != "retention" else ret, r) for l, ret, r in fronts[m]
+                                    if (get(r, key) if key != "retention" else ret) is not None], level)
+                    for m in arms}
+            sft = vals.get("sft")
+            lines.append(f"| {label} at {level:.1f}{' (L*)' if k == 0 else ''} | "
+                         + " | ".join(fmt(vals[m]) for m in arms) + " | "
+                         + " | ".join(fmt(None if vals[m] is None or sft is None else vals[m] - sft, 1, True)
+                                      for m in arms if m != "sft") + " |")
+    lines += ["", f"### Stage IV choice (pre-registered: highest retention among an arm's runs with learning "
+              f"≥ L* − {MATCH_TOLERANCE})", ""]
+    for m in arms:
+        cands = [(ret, l, r) for l, ret, r in pts[m] if l >= lstar - MATCH_TOLERANCE]
+        if not cands:
+            lines.append(f"- **{m}**: no run within {MATCH_TOLERANCE} of L*")
+            continue
+        ret, l, r = max(cands, key=lambda c: (c[0], c[1]))
+        lines.append(f"- **{m}**: `selected.lr.{m}: {r['lr']:g}`"
+                     + (f", `selected.c.{m}: {r['c']:g}`" if r["c"] is not None else "")
+                     + f" (learning {l:.1f}, retention {ret:.1f})")
+    lines += ["", "Recommendations only" + ("" if complete else ", and provisional until every curve run "
+              "has a final model") + ": stage IV starts once they are copied into `selected:`.", ""]
+    return lines, (pts, fronts, lstar)
+
+
+def plot_curves(out, curves, final, base):
+    """Each arm's curve: every run (hollow = off the frontier), the frontier joined, base and L*."""
+    pts, fronts, lstar = curves
+    fig, axes = plt.subplots(1, 2, figsize=(12, 4.8), sharex=True)
+    for ax, key, title in ((axes[0], "retention", "Retention, tuning sets (used to choose)"),
+                           (axes[1], "retention_heldout", "Retention, held-out sets (reported only)")):
+        for m, points in pts.items():
+            on = {id(p[2]) for p in fronts[m]}
+            xy = [(l, final[r["name"]].get(key), id(r) in on) for l, _, r in points
+                  if final[r["name"]].get(key) is not None]
+            front = sorted((x, y) for x, y, f in xy if f)
+            if len(front) > 1:
+                ax.plot(*zip(*front), "-", color=COLORS[m], lw=1.5, zorder=2)
+            for x, y, f in xy:
+                ax.scatter(x, y, s=46, marker=MARKERS[m], zorder=3, linewidths=1.5,
+                           facecolor=COLORS[m] if f else "white", edgecolor=COLORS[m])
+            if xy:
+                ax.scatter([], [], s=46, marker=MARKERS[m], color=COLORS[m], label=m)
+        if base.get(key) is not None:   # a reference line: the base model learns far less (off the left edge)
+            ax.axhline(base[key], color=INK, ls=":", lw=1, zorder=1)
+            ax.text(1.0, base[key], f"base model ({base[key]:.1f}) ", transform=ax.get_yaxis_transform(),
+                    color=INK, fontsize=8, ha="right", va="bottom")
+        if lstar is not None:
+            ax.axvline(lstar, color=MUTED, ls="--", lw=1, zorder=1)
+            ax.text(lstar, 0.02, " L* (matched learning)", transform=ax.get_xaxis_transform(),
+                    color=MUTED, fontsize=8, ha="left", va="bottom")
+        ax.set_title(title, color=INK, fontsize=11, loc="left")
+        ax.set_xlabel("learning: IFEval + GSM8K (points)", color=INK)
+        ax.set_ylabel("retention (points)", color=INK)
+        ax.grid(color=GRID, lw=0.8)
+        ax.set_axisbelow(True)
+        for side in ("top", "right"):
+            ax.spines[side].set_visible(False)
+        for side in ("left", "bottom"):
+            ax.spines[side].set_color(MUTED)
+        ax.tick_params(colors=MUTED)
+    axes[0].legend(frameon=False, loc="lower left", fontsize=9)
+    fig.suptitle("Learning vs retention per arm (seed 0, final models; filled = on the arm's frontier)",
+                 color=INK, fontsize=11)
+    fig.tight_layout()
+    fig.savefig(out / "curves.png", dpi=150)
+    plt.close(fig)
 
 
 def plot_all(out, runs, final, traj, base, noise):
@@ -327,7 +418,13 @@ def plot_all(out, runs, final, traj, base, noise):
     plt.close(fig)
 
     # lambda sensitivity: per arm, dev learning and retention against c, SFT as a band
-    weighted = [r for r in runs if r["c"] is not None]
+    grid = [r for r in runs if "curve_weight" in r["stages"]]
+    grid_lr = grid[0]["lr"] if grid else None      # the weight grid's learning rate (None: the pilot)
+
+    def at_grid_lr(r):
+        return grid_lr is None or math.isclose(r["lr"], grid_lr)
+
+    weighted = [r for r in runs if r["c"] is not None and at_grid_lr(r)]
     if weighted:
         fig, axes = plt.subplots(1, 2, figsize=(11, 4))
         for ax, key in zip(axes, ("learning", "retention")):
@@ -336,7 +433,7 @@ def plot_all(out, runs, final, traj, base, noise):
                 pts = [(r["c"], get(r, key)) for r in rs if get(r, key) is not None]
                 if pts:
                     ax.plot(*zip(*pts), "-o", color=COLORS.get(method), label=method)
-            sft = [get(r, key) for r in runs if r["method"] == "sft" and get(r, key) is not None]
+            sft = [get(r, key) for r in runs if r["method"] == "sft" and at_grid_lr(r) and get(r, key) is not None]
             if sft:
                 mu = float(np.mean(sft))
                 sd = (noise.get("sft", {}).get(key) or {}).get("sd") or 0.0
@@ -351,7 +448,8 @@ def plot_all(out, runs, final, traj, base, noise):
         plt.close(fig)
 
     # learning-rate sensitivity
-    lr_runs = [r for r in runs if "lr" in r["stages"]]
+    lr_runs = [r for r in runs if r["seed"] == 0 and (r["c"] is None or math.isclose(r["c"], 0.3))
+               and any(st in ("lr", "noise_floor", *CURVE_STAGES) for st in r["stages"])]
     if lr_runs:
         fig, axes = plt.subplots(1, 2, figsize=(11, 4))
         for ax, key in zip(axes, ("learning", "retention")):
@@ -367,7 +465,7 @@ def plot_all(out, runs, final, traj, base, noise):
             ax.set_xscale("log")
             ax.set(xlabel="peak learning rate", ylabel=key.replace("_", " ") + " (points; bars: seed sd)")
             ax.legend(frameon=False)
-        fig.suptitle("Learning-rate sensitivity (one seed; error bars = stage I seed sd)")
+        fig.suptitle("Learning-rate sensitivity (seed 0; anchored arms at c = 0.3; error bars = stage I seed sd)")
         fig.tight_layout()
         fig.savefig(out / "lr_sensitivity.png", dpi=150)
         plt.close(fig)
