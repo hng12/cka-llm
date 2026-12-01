@@ -57,6 +57,60 @@ def test_final_stage_needs_per_arm_selections(manifest):
     assert {r["lr"] for r in stage_runs(manifest, "noise_floor")} == {3e-5}
 
 
+def _script(name):
+    import importlib.util
+    spec_ = importlib.util.spec_from_file_location(name, ROOT / "scripts" / f"{name}.py")
+    module = importlib.util.module_from_spec(spec_)
+    spec_.loader.exec_module(module)
+    return module
+
+
+def test_resume_relaunches_died_runs_a_bounded_number_of_times(manifest, tmp_path, monkeypatch, capsys):
+    exp = _script("experiment")
+    ckpts, results = tmp_path / "ckpts", tmp_path / "results"
+    for attr, value in (("CHECKPOINTS", ckpts), ("RESULTS", results), ("ROOT", tmp_path), ("MIN_FREE_GB", 0)):
+        monkeypatch.setattr(exp, attr, value)
+    submitted, queue = [], set()
+    monkeypatch.setattr(exp, "sbatch", lambda args: submitted.append(args[0]) or str(len(submitted)))
+    monkeypatch.setattr(exp, "queued", lambda: set(queue))
+    path = tmp_path / "m.yaml"
+    path.write_text(yaml.safe_dump(manifest))
+    done, died, never, running = [r["name"] for r in stage_runs(manifest, "curve_weight") if r["method"] == "mse"][:4]
+    (ckpts / done / "final").mkdir(parents=True)
+    (ckpts / done / "final" / "ckallm_run.json").write_text("{}")
+    (ckpts / died / "checkpoints" / "step_0001000").mkdir(parents=True)
+    (ckpts / died / "checkpoints" / "step_0002000.partial").mkdir()     # a save the job died in
+    (ckpts / died / "metrics.jsonl").write_text(json.dumps({"step": 1010}) + "\n")
+    queue.add(f"train-{running}")
+    record = results / "experiments" / "main" / "submissions.jsonl"
+    record.parent.mkdir(parents=True)
+    record.write_text("".join(json.dumps({"run": n, "stage": "curve_weight"}) + "\n" for n in (done, died, never, running)))
+
+    def resume():
+        monkeypatch.setattr("sys.argv", ["experiment.py", str(path), "resume"])
+        exp.main()
+        return capsys.readouterr().out
+
+    resume()
+    assert submitted == [f"--job-name=train-{died}", f"--job-name=train-{never}"]   # not the finished or queued
+    assert json.loads((record.parent / "resume_attempts.json").read_text()) == {f"{died}@1000": 1, f"{never}@0": 1}
+    assert json.loads(record.read_text().splitlines()[-1])["resumed_from"] == f"{never}@0"
+    resume()
+    assert len(submitted) == 4                                         # second attempt
+    out = resume()
+    assert len(submitted) == 4 and out.count("NEEDS ATTENTION") == 2   # no third attempt from the same checkpoint
+    (ckpts / died / "checkpoints" / "step_0003000").mkdir()           # it progressed: a new budget
+    resume()
+    assert submitted[-1] == f"--job-name=train-{died}"
+    monkeypatch.setattr(exp, "MIN_FREE_GB", 10**9)
+    (ckpts / died / "checkpoints" / "step_0004000").mkdir()
+    n = len(submitted)
+    assert "GB free" in resume() and len(submitted) == n              # never resumes onto a full disk
+    monkeypatch.setattr(exp, "MIN_FREE_GB", 0)
+    (tmp_path / "HOLD").touch()
+    assert "HOLD" in resume() and len(submitted) == n
+
+
 def test_implausible_calibration_is_rejected(manifest, tmp_path):
     for bad in (float("nan"), 0.0, 1e9):
         (tmp_path / "cal.json").write_text(json.dumps({"regularizers": {"cka": {"lambda_ref": bad}}}))

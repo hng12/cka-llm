@@ -6,11 +6,14 @@
     python scripts/experiment.py configs/experiments/cka_main.yaml submit lambda --only cka --dry-run
     python scripts/experiment.py configs/experiments/cka_main.yaml evaluate           # submit missing evals
     python scripts/experiment.py configs/experiments/cka_main.yaml prune              # drop evaluated snapshots
+    python scripts/experiment.py configs/experiments/cka_main.yaml resume             # relaunch died runs
 
 Before anything is submitted, every run the manifest can expand (all stages)
 is checked to differ only in the arm, its regulariser weight, the learning
 rate and the seed. Finished, running and queued runs are never resubmitted;
-training jobs past the 24 h limit checkpoint and resubmit themselves.
+training jobs past the 24 h limit checkpoint and resubmit themselves. `resume`
+resubmits launched runs whose job died (they continue from their latest checkpoint),
+at most MAX_RESUME_ATTEMPTS times from the same checkpoint.
 Snapshots and final models submit their own evaluations (auto_eval);
 `evaluate` catches any that are missing (failed submission, failed job).
 """
@@ -32,11 +35,16 @@ from ckallm.training import describe_run
 S_PER_STEP = {"sft": 5.9, "mse": 7.3, "cka_mid": 7.35, "cka": 8.0, "cka_ema": 8.4}
 EVAL_H100_HOURS = {"retention": 0.9, "learning": 0.5}   # per exported model, every instance
 MAX_EVAL_ATTEMPTS = 3   # automatic evaluation attempts per (model, arguments), the auto-eval included
+MAX_RESUME_ATTEMPTS = 2  # automatic relaunches of a died run from the same checkpoint
+MIN_FREE_GB = 100       # a run needs ~36 GB while it saves a checkpoint (old + new state); 2026-11-24
+                        # every running job died of "disk quota exceeded"
 
 
 def queued() -> set[str]:
     out = subprocess.run(["squeue", "-u", getpass.getuser(), "-h", "-o", "%j"], capture_output=True, text=True)
-    return set(out.stdout.split()) if out.returncode == 0 else set()
+    if out.returncode != 0:   # never read a failed squeue as "nothing queued": that would resubmit live runs
+        raise SystemExit(f"squeue failed: {out.stderr.strip()}")
+    return set(out.stdout.split())
 
 
 def sbatch(args: list[str]) -> str:
@@ -135,6 +143,8 @@ def main():
     sub.add_parser("pending", help="exit 0 if any run is unfinished or any evaluation is queued or missing")
     pr = sub.add_parser("prune")
     pr.add_argument("--dry-run", action="store_true")
+    rs = sub.add_parser("resume", help="resubmit launched runs that stopped unfinished (their job died)")
+    rs.add_argument("--dry-run", action="store_true")
     args = p.parse_args()
 
     manifest = load_manifest(args.manifest)
@@ -251,6 +261,49 @@ def main():
                         busy.append(key)
         print(f"{len(busy)} pending" + (f": {', '.join(busy[:5])}" + (" ..." if len(busy) > 5 else "") if busy else ""))
         raise SystemExit(0 if busy else 1)
+
+    if args.cmd == "resume":   # runs launched before (submissions record) whose job died unfinished
+        if (ROOT / "HOLD").exists():
+            print("HOLD exists: not resuming")
+            return
+        attempts_file = RESULTS / "experiments" / manifest["name"] / "resume_attempts.json"
+        attempts = json.loads(attempts_file.read_text()) if attempts_file.exists() else {}
+        launched = {}
+        for line in (record.read_text().splitlines() if record.exists() else []):
+            entry = json.loads(line)
+            launched.setdefault(entry["run"], entry["stage"])
+        free_gb = shutil.disk_usage(CHECKPOINTS).free / 2**30
+        for name, stage in launched.items():
+            st = status(name, jobs, packs) if name in runs else "finished"
+            if st == "finished" or st.startswith("queued"):
+                continue
+            ckpts = sorted(p.name for p in (CHECKPOINTS / name / "checkpoints").glob("step_*")
+                           if not p.name.endswith(".partial"))
+            key = f"{name}@{int(ckpts[-1].split('_')[1]) if ckpts else 0}"
+            if attempts.get(key, 0) >= MAX_RESUME_ATTEMPTS:
+                print(f"NEEDS ATTENTION: {name} ({st}) died {attempts[key]} times after resuming from {key}; "
+                      f"see logs/train-{name}-*.out")
+                continue
+            if free_gb < MIN_FREE_GB:
+                print(f"NEEDS ATTENTION: not resuming {name} ({st}): {free_gb:.0f} GB free < {MIN_FREE_GB} GB")
+                continue
+            if args.dry_run:
+                print(f"would resume {name} ({st}) from {key}")
+                continue
+            run = runs[name]
+            job = sbatch([f"--job-name=train-{name}", "slurm/train.sbatch", run["config"], "--set", *run["overrides"]])
+            attempts[key] = attempts.get(key, 0) + 1
+            print(f"resumed {name} ({st}) from {key}: job {job}")
+            with open(record, "a") as f:
+                f.write(json.dumps({"run": name, "stage": stage, "method": run["method"], "lr": run["lr"], "c": run["c"],
+                                    "weight": run["weight"], "seed": run["seed"], "config": run["config"],
+                                    "overrides": run["overrides"], "describe": describe_run(run["cfg"]), "job": job,
+                                    "pack": None, "resumed_from": key,
+                                    "submitted": datetime.datetime.now().isoformat(timespec="seconds")}) + "\n")
+        if not args.dry_run:
+            attempts_file.parent.mkdir(parents=True, exist_ok=True)
+            attempts_file.write_text(json.dumps(attempts, indent=1) + "\n")
+        return
 
     if args.cmd == "prune":   # snapshot weights are only needed until every evaluation of them exists
         for name in runs:
