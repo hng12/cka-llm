@@ -1,6 +1,6 @@
 # Experiment `lam`: learning vs retention
 
-Generated 2026-11-22 02:22 from `configs/sweeps/lambda.yaml`. All numbers are measured (our runs), on every instance. Benchmark scores in points; cross-entropies in nats. Tuning sets (used to choose lr and λ): learning = mean(ifeval::tulu, gsm8k::tulu); retention = mean(mmlu:mc::olmes, arc_challenge:mc::olmes, hellaswag:rc::olmes, naturalqs::olmes); held-out SFT and C4 CE. Held-out retention = mean(triviaqa::olmes, agi_eval_english:1shot::olmes, mmlu_pro:mc::none): reported only.
+Generated 2026-11-30 18:00 from `configs/sweeps/lambda.yaml`. All numbers are measured (our runs), on every instance. Benchmark scores in points; cross-entropies in nats. Tuning sets (used to choose lr and λ): learning = mean(ifeval::tulu, gsm8k::tulu); retention = mean(mmlu:mc::olmes, arc_challenge:mc::olmes, hellaswag:rc::olmes, naturalqs::olmes); held-out SFT and C4 CE. Held-out retention = mean(triviaqa::olmes, agi_eval_english:1shot::olmes, mmlu_pro:mc::none): reported only.
 
 ## Stage `pilot` (final models)
 
