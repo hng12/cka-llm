@@ -1,6 +1,6 @@
 # Experiment `main`: learning vs retention
 
-Generated 2026-11-30 17:59 from `configs/experiments/cka_main.yaml`. All numbers are measured (our runs), on every instance. Benchmark scores in points; cross-entropies in nats. Tuning sets (used to choose lr and λ): learning = mean(ifeval::tulu, gsm8k::tulu); retention = mean(mmlu:mc::olmes, arc_challenge:mc::olmes, hellaswag:rc::olmes, naturalqs::olmes); held-out SFT and C4 CE. Held-out retention = mean(triviaqa::olmes, agi_eval_english:1shot::olmes, mmlu_pro:mc::none): reported only.
+Generated 2026-12-01 10:06 from `configs/experiments/cka_main.yaml`. All numbers are measured (our runs), on every instance. Benchmark scores in points; cross-entropies in nats. Tuning sets (used to choose lr and λ): learning = mean(ifeval::tulu, gsm8k::tulu); retention = mean(mmlu:mc::olmes, arc_challenge:mc::olmes, hellaswag:rc::olmes, naturalqs::olmes); held-out SFT and C4 CE. Held-out retention = mean(triviaqa::olmes, agi_eval_english:1shot::olmes, mmlu_pro:mc::none): reported only.
 
 ## Stage `noise_floor` (final models)
 
@@ -56,9 +56,9 @@ Seed variability (mean ± sample sd over seeds):
 | main-cka-lr3e-05-c0.1-s0 | cka | 3e-05 | 0.10 | 0.549 | 0 | 50.1 | 45.1 | 33.5 | 48.4 | 51.8 | 43.5 | 50.3 | 68.3 | 18.2 | 48.9 | 35.2 | 16.3 | 0.868 | 2.922 | 0.9888 |
 | main-cka-lr3e-05-c1-s0 | cka | 3e-05 | 1.00 | 5.49 | 0 | 47.2 | 45.1 | 34.1 | 43.1 | 51.3 | 43.7 | 49.4 | 68.5 | 18.6 | 50.2 | 35.8 | 16.3 | 0.873 | 2.878 | 0.9955 |
 | main-cka-lr3e-05-c3-s0 | cka | 3e-05 | 3.00 | 16.5 | 0 | 42.7 | 45.3 | 34.4 | 36.6 | 48.8 | 44.2 | 50.3 | 68.0 | 18.9 | 50.7 | 36.2 | 16.2 | 0.883 | 2.920 | 0.9976 |
-| main-cka_mid-lr3e-05-c0.03-s0 | cka_mid | 3e-05 | 0.03 | 0.0927 | 0 | - | - | - | - | - | - | - | - | - | - | - | - | - | - | - |
-| main-cka_mid-lr3e-05-c0.1-s0 | cka_mid | 3e-05 | 0.10 | 0.309 | 0 | - | - | - | - | - | - | - | - | - | - | - | - | - | - | - |
-| main-cka_mid-lr3e-05-c0.3-s0 | cka_mid | 3e-05 | 0.30 | 0.927 | 0 | - | - | - | - | - | - | - | - | - | - | - | - | - | - | - |
+| main-cka_mid-lr3e-05-c0.03-s0 | cka_mid | 3e-05 | 0.03 | 0.0927 | 0 | 50.3 | 45.1 | 33.6 | 49.5 | 51.1 | 44.1 | 50.5 | 68.2 | 17.5 | 48.6 | 36.0 | 16.2 | 0.868 | 2.926 | 0.9763 |
+| main-cka_mid-lr3e-05-c0.1-s0 | cka_mid | 3e-05 | 0.10 | 0.309 | 0 | 50.4 | 45.0 | 33.5 | 48.8 | 51.9 | 43.4 | 50.3 | 68.7 | 17.7 | 49.0 | 35.3 | 16.1 | 0.868 | 2.923 | 0.9792 |
+| main-cka_mid-lr3e-05-c0.3-s0 | cka_mid | 3e-05 | 0.30 | 0.927 | 0 | 48.3 | 44.9 | 33.4 | 46.2 | 50.4 | 43.7 | 49.0 | 68.8 | 18.2 | 49.3 | 34.9 | 15.9 | 0.869 | 2.918 | 0.9816 |
 | main-cka_mid-lr3e-05-c1-s0 | cka_mid | 3e-05 | 1.00 | 3.09 | 0 | - | - | - | - | - | - | - | - | - | - | - | - | - | - | - |
 | main-cka_mid-lr3e-05-c3-s0 | cka_mid | 3e-05 | 3.00 | 9.27 | 0 | - | - | - | - | - | - | - | - | - | - | - | - | - | - | - |
 | main-mse-lr3e-05-c0.03-s0 | mse | 3e-05 | 0.03 | 0.0537 | 0 | - | - | - | - | - | - | - | - | - | - | - | - | - | - | - |
@@ -74,7 +74,7 @@ Seed variability (mean ± sample sd over seeds):
 | base | - | - | - | - | - | 27.1 | 46.7 | 35.4 | 24.4 | 29.7 | 44.4 | 51.3 | 69.0 | 22.0 | 54.6 | 36.0 | 15.4 | 1.182 | 2.750 | 1 |
 | main-cka-lr1.5e-05-c0.3-s0 | cka | 1.5e-05 | 0.30 | 1.65 | 0 | 48.3 | 45.8 | 34.6 | 43.1 | 53.4 | 44.1 | 50.9 | 68.7 | 19.6 | 51.8 | 36.1 | 16.0 | 0.885 | 2.831 | 0.9940 |
 | main-cka-lr6e-05-c0.3-s0 | cka | 6e-05 | 0.30 | 1.65 | 0 | 48.7 | 43.5 | 31.8 | 46.6 | 50.8 | 42.9 | 48.5 | 66.0 | 16.6 | 44.1 | 34.9 | 16.4 | 0.866 | 3.034 | 0.9897 |
-| main-cka_mid-lr1.5e-05-c0.3-s0 | cka_mid | 1.5e-05 | 0.30 | 0.927 | 0 | - | - | - | - | - | - | - | - | - | - | - | - | - | - | - |
+| main-cka_mid-lr1.5e-05-c0.3-s0 | cka_mid | 1.5e-05 | 0.30 | 0.927 | 0 | 47.6 | 45.7 | 34.4 | 42.5 | 52.8 | 44.1 | 50.4 | 68.8 | 19.5 | 51.9 | 35.2 | 16.0 | 0.884 | 2.838 | 0.9860 |
 | main-cka_mid-lr6e-05-c0.3-s0 | cka_mid | 6e-05 | 0.30 | 0.927 | 0 | - | - | - | - | - | - | - | - | - | - | - | - | - | - | - |
 | main-mse-lr1.5e-05-c0.3-s0 | mse | 1.5e-05 | 0.30 | 0.537 | 0 | - | - | - | - | - | - | - | - | - | - | - | - | - | - | - |
 | main-mse-lr6e-05-c0.3-s0 | mse | 6e-05 | 0.30 | 0.537 | 0 | - | - | - | - | - | - | - | - | - | - | - | - | - | - | - |
@@ -83,7 +83,7 @@ Seed variability (mean ± sample sd over seeds):
 
 Each arm's runs at seed 0 (final models), tuning sets. A run is on the arm's frontier when no other run of the same arm has both more learning and more retention. One arm beats another when its frontier retains more at the same learning. Seed sd (stage I): learning ≤ 0.5, retention ≤ 0.2 points, so single-run differences below ~0.5 point are noise.
 
-Runs with results: sft 7/7, cka 7/7, cka_mid 0/7, mse 0/7 (incomplete: everything below is provisional)
+Runs with results: sft 7/7, cka 7/7, cka_mid 4/7, mse 0/7 (incomplete: everything below is provisional)
 
 | arm | lr | c | λ | learning | retention | held-out ret. | frontier |
 |---|---|---|---|---|---|---|---|
@@ -101,6 +101,10 @@ Runs with results: sft 7/7, cka 7/7, cka_mid 0/7, mse 0/7 (incomplete: everythin
 | cka | 6e-05 | 0.30 | 1.65 | 48.7 | 43.5 | 31.8 |  |
 | cka | 3e-05 | 0.10 | 0.549 | 50.1 | 45.1 | 33.5 |  |
 | cka | 3e-05 | 0.03 | 0.165 | 50.5 | 45.2 | 33.5 | ✓ |
+| cka_mid | 1.5e-05 | 0.30 | 0.927 | 47.6 | 45.7 | 34.4 | ✓ |
+| cka_mid | 3e-05 | 0.30 | 0.927 | 48.3 | 44.9 | 33.4 |  |
+| cka_mid | 3e-05 | 0.03 | 0.0927 | 50.3 | 45.1 | 33.6 | ✓ |
+| cka_mid | 3e-05 | 0.10 | 0.309 | 50.4 | 45.0 | 33.5 | ✓ |
 
-18/32 runs have a final model.
+22/32 runs have a final model.
 

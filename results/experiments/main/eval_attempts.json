@@ -24,5 +24,9 @@
  "main-cka-lr3e-05-c0.03-s0 --group heldout --full --parallel 2": 2,
  "main-cka-lr3e-05-c0.1-s0 --group heldout --full --parallel 2": 2,
  "main-cka-lr3e-05-c1-s0 --group heldout --full --parallel 2": 2,
- "main-cka-lr3e-05-c3-s0 --group heldout --full --parallel 2": 2
+ "main-cka-lr3e-05-c3-s0 --group heldout --full --parallel 2": 2,
+ "main-cka_mid-lr3e-05-c0.03-s0 --group heldout --full --parallel 2": 2,
+ "main-cka_mid-lr3e-05-c0.1-s0 --group heldout --full --parallel 2": 2,
+ "main-cka_mid-lr3e-05-c0.3-s0 --group heldout --full --parallel 2": 2,
+ "main-cka_mid-lr1.5e-05-c0.3-s0 --group heldout --full --parallel 2": 2
 }

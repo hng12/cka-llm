@@ -21,6 +21,9 @@ data/eval/hf_modules/
 data/eval/nltk_data/
 results/**/*-predictions.jsonl
 results/**/*-recorded-inputs.jsonl
+# raw requests: written while an evaluation runs (HellaSwag's is 166 MB, over GitHub's 100 MB
+# limit) and deleted by scripts/run_olmes.py when it finishes
+results/**/*-requests.jsonl
 
 # train/eval overlap audit: benchmark texts (regenerable with scripts/audit_overlap.py dump)
 data/eval/overlap/

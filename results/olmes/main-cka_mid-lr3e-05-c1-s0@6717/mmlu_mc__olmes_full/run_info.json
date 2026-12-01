@@ -1,0 +1,38 @@
+{
+ "model": "main-cka_mid-lr3e-05-c1-s0@6717",
+ "registry_entry": {
+  "path": "checkpoints/main-cka_mid-lr3e-05-c1-s0/snapshots/step_0006717",
+  "role": "ours"
+ },
+ "suite": "mmlu:mc::olmes",
+ "limit": null,
+ "seed": null,
+ "full": true,
+ "returncode": 0,
+ "command": [
+  "/tmp/cpsc4880_wn94/venv-olmes-1792215689-8301701120/bin/python",
+  "-m",
+  "oe_eval.launch",
+  "--model",
+  "/nfs/roberts/project/cpsc4880/cpsc4880_wn94/cka-llm/checkpoints/main-cka_mid-lr3e-05-c1-s0/snapshots/step_0006717",
+  "--model-args",
+  "{\"max_length\": 4096}",
+  "--task",
+  "mmlu:mc::olmes",
+  "--output-dir",
+  "/nfs/roberts/project/cpsc4880/cpsc4880_wn94/cka-llm/results/olmes/main-cka_mid-lr3e-05-c1-s0@6717/mmlu_mc__olmes_full",
+  "--batch-size",
+  "8",
+  "--gpus",
+  "1",
+  "--limit",
+  "1000000000"
+ ],
+ "olmes_commit": "5a51f502d463b8cdc4a2dcad7d7096c41ff1197e",
+ "code_commit": "8a4d2771363d835f94bb611ca120001e4ff98d79",
+ "host": "a1127u21n01.mghpcc.ycrc.yale.edu",
+ "gpu": "NVIDIA H100 80GB HBM3",
+ "slurm_job_id": "35275058",
+ "start": "2026-11-30T22:40:23",
+ "end": "2026-11-30T23:12:46"
+}
