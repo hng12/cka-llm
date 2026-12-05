@@ -1,1 +1,8 @@
-{}
+{
+ "main-mse-lr1.5e-05-c0.3-s0@11000": 1,
+ "main-mse-lr3e-05-c0.3-s0@3000": 1,
+ "main-mse-lr3e-05-c0.3-s0@6000": 1,
+ "main-mse-lr3e-05-c1-s0@10000": 1,
+ "main-mse-lr3e-05-c3-s0@6000": 1,
+ "main-mse-lr6e-05-c0.3-s0@6000": 1
+}
