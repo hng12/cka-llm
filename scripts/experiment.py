@@ -33,7 +33,8 @@ from ckallm.training import describe_run
 
 # Seconds per optimizer step on one H200 (batch 128, max length 4096, eval included),
 # measured on the 2026-11-15 pilot (100k subset; checkpoints/lam-*/metrics.jsonl).
-S_PER_STEP = {"sft": 5.9, "mse": 7.3, "cka_mid": 7.35, "cka": 8.0, "cka_ema": 8.4}
+S_PER_STEP = {"sft": 5.9, "mse": 7.3, "cka_mid": 7.35, "cka": 8.0, "cka_ema": 8.4,
+              "cka_pt": 8.5}   # cka_pt: 7.6 s/step measured over 30 steps (2026-12-04), + evaluation
 EVAL_H100_HOURS = {"retention": 0.9, "learning": 0.5}   # per exported model, every instance
 MAX_EVAL_ATTEMPTS = 3   # automatic evaluation attempts per (model, arguments), the auto-eval included
 MAX_RESUME_ATTEMPTS = 2  # automatic relaunches of a died run from the same checkpoint

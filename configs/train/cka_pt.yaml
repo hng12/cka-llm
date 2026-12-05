@@ -1,0 +1,11 @@
+# CKA variant: anchor on pretraining-style text. The CKA term (all layers, as in cka.yaml) is
+# computed on a second stream of general web text (C4) instead of the SFT batch, so it holds the
+# representations of the kind of text the base model's knowledge came from; cross-entropy stays
+# on the SFT batch. Each optimizer step adds 128 C4 documents (<= 1,024 tokens): one more
+# student forward/backward and teacher forward per micro-batch.
+inherit: cka.yaml
+data:
+  anchor: configs/data/c4_train.yaml
+losses:
+  - {type: ce}
+  - {type: cka, weight: 0.1, layers: all, positions: all, granularity: sequence, stream: anchor}

@@ -31,7 +31,8 @@ import yaml
 from ckallm.config import load_config, set_by_path
 from ckallm.paths import ROOT
 
-METHOD_KEYS = ["losses", "teacher", "weighting", "model.adapter", "run_name", "seed"]
+# data.anchor: an anchor's own data stream (configs/train/cka_pt.yaml); data.train stays controlled.
+METHOD_KEYS = ["losses", "teacher", "weighting", "model.adapter", "data.anchor", "run_name", "seed"]
 
 
 def to_yaml(value) -> str:

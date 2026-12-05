@@ -43,6 +43,21 @@ def test_curves_give_every_arm_the_same_budget(manifest):
     check_controlled(list(curves.values()))
 
 
+def test_anchor_stream_is_part_of_the_method_but_the_sft_data_stays_controlled(manifest):
+    manifest["methods"]["cka_pt"].pop("lambda_ref", None)
+    with pytest.raises(SystemExit, match="no lambda_ref for cka_pt"):   # skipped until calibrated
+        stage_runs(manifest, "curve_pt")
+    manifest["methods"]["cka_pt"]["lambda_ref"] = 5.0
+    pt = stage_runs(manifest, "curve_pt")
+    assert [(r["c"], r["weight"]) for r in pt] == [(0.3, 1.5), (1, 5.0)]
+    assert pt[0]["cfg"]["losses"][1]["stream"] == "anchor" and pt[0]["cfg"]["data"]["anchor"].endswith("c4_train.yaml")
+    sft = stage_runs(manifest, "curve_sft")
+    check_controlled(sft + pt)
+    pt[0]["cfg"]["data"]["train"] = "configs/data/tulu3_sft_100k.yaml"
+    with pytest.raises(SystemExit, match="differs"):
+        check_controlled(sft + pt)
+
+
 def test_final_stage_needs_per_arm_selections(manifest):
     with pytest.raises(SystemExit, match=r"selected.lr \(sft, cka, cka_mid, mse\)"):
         stage_runs(manifest, "final")
@@ -68,7 +83,8 @@ def _script(name):
 def test_resume_relaunches_died_runs_a_bounded_number_of_times(manifest, tmp_path, monkeypatch, capsys):
     exp = _script("experiment")
     ckpts, results = tmp_path / "ckpts", tmp_path / "results"
-    for attr, value in (("CHECKPOINTS", ckpts), ("RESULTS", results), ("ROOT", tmp_path), ("MIN_FREE_GB", 0)):
+    for attr, value in (("CHECKPOINTS", ckpts), ("RESULTS", results), ("ROOT", tmp_path), ("MIN_FREE_GB", 0),
+                        ("MIN_FREE_FILES", 0)):
         monkeypatch.setattr(exp, attr, value)
     submitted, queue = [], set()
     monkeypatch.setattr(exp, "sbatch", lambda args: submitted.append(args[0]) or str(len(submitted)))
@@ -105,8 +121,11 @@ def test_resume_relaunches_died_runs_a_bounded_number_of_times(manifest, tmp_pat
     monkeypatch.setattr(exp, "MIN_FREE_GB", 10**9)
     (ckpts / died / "checkpoints" / "step_0004000").mkdir()
     n = len(submitted)
-    assert "GB free" in resume() and len(submitted) == n              # never resumes onto a full disk
+    assert "GB and" in resume() and len(submitted) == n               # never resumes onto a full disk
     monkeypatch.setattr(exp, "MIN_FREE_GB", 0)
+    monkeypatch.setattr(exp, "MIN_FREE_FILES", 10**12)
+    assert "files free" in resume() and len(submitted) == n           # nor onto a full file quota
+    monkeypatch.setattr(exp, "MIN_FREE_FILES", 0)
     (tmp_path / "HOLD").touch()
     assert "HOLD" in resume() and len(submitted) == n
 
@@ -187,12 +206,15 @@ def test_curve_frontier_matched_level_and_final_choice():
     for name, method, lr, c, learning, retention in [
             ("s1", "sft", 1e-5, None, 46.0, 46.5), ("s2", "sft", 2e-5, None, 49.0, 45.6),
             ("s3", "sft", 3e-5, None, 50.7, 45.2), ("k1", "cka", 3e-5, 1.0, 45.0, 46.9),
-            ("k2", "cka", 3e-5, 0.1, 48.8, 46.0), ("k3", "cka", 3e-5, 0.03, 49.6, 45.4)]:
-        runs.append({"name": name, "method": method, "lr": lr, "c": c, "weight": c, "seed": 0,
-                     "stages": ["curve_weight" if c else "curve_sft"]})
+            ("k2", "cka", 3e-5, 0.1, 48.8, 46.0), ("k3", "cka", 3e-5, 0.03, 49.6, 45.4),
+            ("p1", "cka_pt", 3e-5, 0.3, 47.0, 46.2)]:
+        stage = "curve_pt" if method == "cka_pt" else "curve_weight" if c else "curve_sft"
+        runs.append({"name": name, "method": method, "lr": lr, "c": c, "weight": c, "seed": 0, "stages": [stage]})
         final[name] = {"learning": learning, "retention": retention, "retention_heldout": retention - 10}
-    lines, (_, _, lstar) = report.curve_section(manifest, runs, final)
-    assert lstar == pytest.approx(49.6)                                 # CKA's best learning < SFT's
+    lines, (_, _, lstar, extra) = report.curve_section(manifest, runs, final)
+    assert lstar == pytest.approx(49.6)          # CKA's best learning < SFT's; the extra arm's 47.0 is not counted
+    assert [p[2]["name"] for p in extra["cka_pt"]] == ["p1"]
     text = "\n".join(lines)
     # learning >= 49.1: SFT's best retention is s3 (s2 learns 49.0); CKA's is k3 (k2 learns 48.8)
     assert "`selected.lr.sft: 3e-05`" in text and "`selected.c.cka: 0.03`" in text
+    assert "| cka_pt (extra) | 3e-05 | 0.30 |" in text and "selected.c.cka_pt" not in text

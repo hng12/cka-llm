@@ -1,0 +1,18 @@
+# General web text for anchoring (configs/train/cka_pt.yaml): the CKA term is computed on these
+# documents instead of the SFT batch; nothing here is trained on with cross-entropy. C4 English
+# train shards 0-4 (~1.78M documents: about one pass at 13,434 steps x 128), the same revision as
+# c4_val.yaml but the train split, so the C4 cross-entropy evaluation never sees them. The first
+# 1,000 documents are held out: the trainer scores the anchor on them at every evaluation.
+name: c4_train
+source:
+  type: hf
+  path: allenai/c4
+  revision: 1588ec454efa1a09f29cd18ddd04fe05fc8653a2
+  data_files: [en/c4-train.00000-of-01024.json.gz, en/c4-train.00001-of-01024.json.gz,
+               en/c4-train.00002-of-01024.json.gz, en/c4-train.00003-of-01024.json.gz,
+               en/c4-train.00004-of-01024.json.gz]   # ~320 MB each
+  split: train                                       # (a data_files load names its one split "train")
+format: {type: text, text_field: text, append_eos: true, chunk: false, min_length: 32}
+max_length: 1024        # most C4 documents are shorter; keeps the anchor's extra passes cheap
+too_long: truncate
+val_examples: 1000

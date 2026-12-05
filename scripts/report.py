@@ -5,7 +5,8 @@ trainer logs and the per-instance OLMES results.
     python scripts/report.py configs/sweeps/lambda.yaml            # the pilot -> results/experiments/lam/
 
 Writes report.md (stage tables), runs.csv (one row per exported model), and
-plots/: curves (each arm's learning-retention curve, stage III), lr_sensitivity,
+plots/: curves (each arm's learning-retention curve, stage III), drift_layers (per-layer
+CKA to the base model, stage III), lr_sensitivity,
 lambda_sensitivity, seed_variability, learning_retention (trajectories) and
 learning_retention_likelihood (held-out SFT vs C4 cross-entropy, every trainer
 evaluation).
@@ -33,6 +34,7 @@ import matplotlib.pyplot as plt  # noqa: E402
 
 from ckallm.analysis import at_step, bootstrap, composite, eval_rows, instances, seed_stats, task_score  # noqa: E402
 from ckallm.experiments import all_runs  # noqa: E402
+from ckallm.losses.base import resolve_layers  # noqa: E402
 from ckallm.paths import CHECKPOINTS, RESULTS, ROOT  # noqa: E402
 from ckallm.sweeps import expand  # noqa: E402
 
@@ -44,10 +46,12 @@ LEARNING = ["ifeval::tulu", "gsm8k::tulu"]
 # SFT data teaches). TriviaQA is scored at every snapshot; AGIEval and MMLU-Pro on final models.
 HELDOUT = ["triviaqa::olmes", "agi_eval_english:1shot::olmes", "mmlu_pro:mc::none"]
 BASE = "base-chat"          # the base model exported with the chat template (scripts/export_model.py)
-COLORS = {"sft": "#2a78d6", "cka": "#eb6834", "cka_mid": "#1baf7a", "mse": "#eda100", "cka_ema": "#e87ba4"}
-MARKERS = {"sft": "o", "cka": "s", "cka_mid": "^", "mse": "D", "cka_ema": "v"}
+COLORS = {"sft": "#2a78d6", "cka": "#eb6834", "cka_mid": "#1baf7a", "mse": "#eda100", "cka_ema": "#e87ba4",
+          "cka_pt": "#7d5ad6"}
+MARKERS = {"sft": "o", "cka": "s", "cka_mid": "^", "mse": "D", "cka_ema": "v", "cka_pt": "P"}
 INK, MUTED, GRID = "#2b2b2b", "#6b6b6b", "#e4e4e4"
 CURVE_STAGES = ("curve_sft", "curve_weight", "curve_lr")
+EXTRA_STAGES = ("curve_pt",)   # arms shown against the curves, outside L* and the stage IV choice
 MATCH_TOLERANCE = 0.5   # points of learning (~ the seed sd of learning, stage I)
 
 
@@ -89,6 +93,10 @@ def model_metrics(model: str, run_dir, step: int | None) -> dict:
         m["sft_ce"] = row.get("val/train/ce")     # all 2,000 held-out SFT conversations
         m["c4_ce"] = row.get("val/c4/ce")         # all 1,981 C4 documents
         m["drift"] = row.get("drift/cka_mean")
+        layers = sorted((int(k[len("drift/cka_layer"):]), v) for k, v in row.items() if k.startswith("drift/cka_layer"))
+        if layers:   # 0 = embeddings, ..., L = final normed output
+            m["_layers"] = [v for _, v in layers]
+            m["drift_last"] = layers[-1][1]
     m["_inst"] = inst
     return m
 
@@ -132,7 +140,7 @@ def main():
             m = model_metrics(model, run_dir, step)
             points.append(m)
             rows_csv.append({**{k: r[k] for k in ("name", "method", "lr", "c", "weight", "seed")},
-                             "stages": "+".join(r["stages"]), **{k: v for k, v in m.items() if k != "_inst"}})
+                             "stages": "+".join(r["stages"]), **{k: v for k, v in m.items() if not k.startswith("_")}})
         traj[r["name"]] = points
         final[r["name"]] = points[-1] if points and points[-1]["model"] == r["name"] else None
 
@@ -223,6 +231,9 @@ def main():
 
     curve_lines, curves = curve_section(spec, runs, final) if "stages" in spec else ([], None)
     lines += curve_lines
+    drift_runs = [r for r in runs if r["seed"] == 0 and any(st in CURVE_STAGES + EXTRA_STAGES for st in r["stages"])
+                  and (final.get(r["name"]) or {}).get("_layers")]
+    lines += drift_section(spec, drift_runs, final)
     done = sum(final[r["name"]] is not None for r in runs)
     lines += [f"{done}/{len(runs)} runs have a final model.", ""]
     (out / "report.md").write_text("\n".join(lines) + "\n")
@@ -230,6 +241,8 @@ def main():
     plot_all(out / "plots", runs, final, traj, base, noise)
     if curves is not None and any(curves[0].values()):
         plot_curves(out / "plots", curves, final, base)
+    if drift_runs:
+        plot_drift(out / "plots", drift_runs, final)
     print("\n".join(lines))
     print(f"wrote {out.relative_to(ROOT)}/report.md, runs.csv, plots/")
 
@@ -284,17 +297,29 @@ def curve_section(spec, runs, final):
              f"Runs with results: " + ", ".join(f"{m} {len(pts[m])}/{planned[m]}" for m in arms)
              + ("" if complete else " (incomplete: everything below is provisional)"), "",
              "| arm | lr | c | λ | learning | retention | held-out ret. | frontier |", "|---|---|---|---|---|---|---|---|"]
+    extra = {}
+    for r in runs:
+        if r["seed"] == 0 and any(st in EXTRA_STAGES for st in r["stages"]) \
+                and get(r, "learning") is not None and get(r, "retention") is not None:
+            extra.setdefault(r["method"], []).append((get(r, "learning"), get(r, "retention"), r))
     for m in arms:
         on = {id(p[2]) for p in fronts[m]}
         for l, ret, r in sorted(pts[m], key=lambda p: p[0]):
             lines.append(f"| {m} | {r['lr']:g} | {fmt(r['c'], 2) if r['c'] is not None else '-'} | "
                          f"{r['weight'] if r['weight'] is not None else '-'} | {fmt(l)} | {fmt(ret)} | "
                          f"{fmt(get(r, 'retention_heldout'))} | {'✓' if id(r) in on else ''} |")
+    for m, points in extra.items():
+        for l, ret, r in sorted(points, key=lambda p: p[0]):
+            lines.append(f"| {m} (extra) | {r['lr']:g} | {fmt(r['c'], 2)} | {r['weight']} | {fmt(l)} | "
+                         f"{fmt(ret)} | {fmt(get(r, 'retention_heldout'))} | - |")
+    if extra:
+        lines += ["", "Extra arms (" + ", ".join(sorted(extra)) + ") are shown against the curves but are not part "
+                  "of L* or the stage IV choice."]
     lines.append("")
     if lstar is None:
-        return lines, (pts, fronts, None)
+        return lines, (pts, fronts, None, extra)
 
-    lines += [f"**Matched learning level L\* = {lstar:.1f}**: the highest learning score every arm reaches "
+    lines += [f"**Matched learning level L\\* = {lstar:.1f}**: the highest learning score every arm reaches "
               f"(the lowest of the arms' best learning scores).", "",
               "Retention read off each frontier (linear between neighbouring frontier runs; - outside an "
               "arm's range), and the difference from SFT:", "",
@@ -324,12 +349,13 @@ def curve_section(spec, runs, final):
                      + f" (learning {l:.1f}, retention {ret:.1f})")
     lines += ["", "Recommendations only" + ("" if complete else ", and provisional until every curve run "
               "has a final model") + ": stage IV starts once they are copied into `selected:`.", ""]
-    return lines, (pts, fronts, lstar)
+    return lines, (pts, fronts, lstar, extra)
 
 
 def plot_curves(out, curves, final, base):
-    """Each arm's curve: every run (hollow = off the frontier), the frontier joined, base and L*."""
-    pts, fronts, lstar = curves
+    """Each arm's curve: every run (hollow = off the frontier), the frontier joined, base and L*;
+    extra arms' runs as separate points."""
+    pts, fronts, lstar, extra = curves
     fig, axes = plt.subplots(1, 2, figsize=(12, 4.8), sharex=True)
     for ax, key, title in ((axes[0], "retention", "Retention, tuning sets (used to choose)"),
                            (axes[1], "retention_heldout", "Retention, held-out sets (reported only)")):
@@ -345,6 +371,10 @@ def plot_curves(out, curves, final, base):
                            facecolor=COLORS[m] if f else "white", edgecolor=COLORS[m])
             if xy:
                 ax.scatter([], [], s=46, marker=MARKERS[m], color=COLORS[m], label=m)
+        for m, points in extra.items():
+            xy = [(l, final[r["name"]].get(key)) for l, _, r in points if final[r["name"]].get(key) is not None]
+            if xy:
+                ax.scatter(*zip(*xy), s=70, marker=MARKERS[m], color=COLORS[m], zorder=4, label=f"{m} (extra)")
         if base.get(key) is not None:   # a reference line: the base model learns far less (off the left edge)
             ax.axhline(base[key], color=INK, ls=":", lw=1, zorder=1)
             ax.text(1.0, base[key], f"base model ({base[key]:.1f}) ", transform=ax.get_yaxis_transform(),
@@ -368,6 +398,96 @@ def plot_curves(out, curves, final, base):
                  color=INK, fontsize=11)
     fig.tight_layout()
     fig.savefig(out / "curves.png", dpi=150)
+    plt.close(fig)
+
+
+def drift_section(spec, runs, final):
+    """Per-layer representation drift of the final models: the trainer's diagnostic, linear CKA to the
+    base model on the held-out SFT conversations (per sequence, averaged; 1 = unchanged)."""
+    if not runs:
+        return []
+    order = list(spec["methods"])
+    num_layers = len(final[runs[0]["name"]]["_layers"]) - 1
+    mid = resolve_layers("mid", num_layers)
+    lines = ["## Per-layer drift (stage III, seed 0, final models)", "",
+             "Linear CKA between each layer's hidden states and the base model's on the held-out SFT "
+             "conversations (1 = unchanged; per sequence, averaged), from the trainer's last evaluation. "
+             f"Layer 0 = embeddings, {num_layers} = the final normed output; the middle third "
+             f"({mid[0]}-{mid[-1]}) is what CKA-mid anchors. Plot: plots/drift_layers.png.", "",
+             "| arm | lr | c | last layer | middle third | mean | learning | retention | held-out ret. |",
+             "|---|---|---|---|---|---|---|---|---|"]
+    rows = []
+    for r in sorted(runs, key=lambda r: (order.index(r["method"]), r["lr"], r["c"] or 0)):
+        m = final[r["name"]]
+        last, middle, mean = m["_layers"][-1], float(np.mean([m["_layers"][i] for i in mid])), m.get("drift")
+        rows.append((last, middle, mean, m.get("retention"), m.get("retention_heldout")))
+        lines.append(f"| {r['method']} | {r['lr']:g} | {fmt(r['c'], 2) if r['c'] is not None else '-'} | "
+                     f"{fmt(last, 3)} | {fmt(middle, 3)} | {fmt(mean, 3)} | {fmt(m.get('learning'))} | "
+                     f"{fmt(m.get('retention'))} | {fmt(m.get('retention_heldout'))} |")
+    most = sum(int(np.argmin(final[r["name"]]["_layers"])) == num_layers for r in runs)
+
+    def corr(i, j):
+        xy = [(row[i], row[j]) for row in rows if row[i] is not None and row[j] is not None]
+        return fmt(float(np.corrcoef(*zip(*xy))[0, 1]), 2) if len(xy) > 2 else "-"
+    lines += ["", f"The last layer drifts the most in {most} of {len(runs)} runs. Correlation across these runs "
+              "(Pearson r) with retention / held-out retention: "
+              + "; ".join(f"{label} {corr(i, 3)} / {corr(i, 4)}"
+                          for i, label in ((0, "last layer"), (1, "middle third"), (2, "mean"))) + ".", ""]
+    return lines
+
+
+def plot_drift(out, runs, final):
+    """Per-layer CKA to the base model, one panel per anchored arm (its weight grid at the grid's lr,
+    darker = larger c, the same shade for the same c in every panel; SFT at that lr dashed), and
+    last-layer CKA against held-out retention for every run."""
+    grid = [r for r in runs if "curve_weight" in r["stages"]]
+    arms = [m for m in COLORS if m != "sft" and any(r["method"] == m for r in grid)]
+    grid_lr = grid[0]["lr"] if grid else None
+    sft = next((r for r in runs if r["method"] == "sft" and grid_lr is not None and math.isclose(r["lr"], grid_lr)), None)
+    cs = sorted({r["c"] for r in grid})
+
+    def shade(color, c):   # the arm's colour mixed with white: 0.35 (smallest c) .. 1 (largest)
+        t = 0.35 + 0.65 * (cs.index(c) / max(1, len(cs) - 1))
+        return tuple(1 - t * (1 - np.array(matplotlib.colors.to_rgb(color))))
+
+    fig, axes = plt.subplots(1, len(arms) + 1, figsize=(4.2 * (len(arms) + 1), 4.4))
+    axes = np.atleast_1d(axes)
+    for ax, m in zip(axes, arms):
+        for r in sorted((r for r in grid if r["method"] == m), key=lambda r: r["c"]):
+            lay = final[r["name"]]["_layers"]
+            ax.plot(range(len(lay)), lay, "-", color=shade(COLORS[m], r["c"]), lw=2, label=f"c = {r['c']:g}")
+        if sft is not None:
+            lay = final[sft["name"]]["_layers"]
+            ax.plot(range(len(lay)), lay, "--", color=COLORS["sft"], lw=1.5, label="SFT")
+        ax.set_title(f"{m} (lr {grid_lr:g})", color=INK, fontsize=11, loc="left")
+        ax.set_xlabel("layer (0 = embeddings, last = final output)", color=INK)
+        ax.set_xticks(range(0, len(lay), 2))
+        ax.legend(frameon=False, fontsize=8, loc="lower left")
+    low = min(ax.get_ylim()[0] for ax in axes[:-1])   # one scale for the per-layer panels
+    for ax in axes[:-1]:
+        ax.set_ylim(low, 1.005)
+    axes[0].set_ylabel("CKA to the base model (1 = unchanged)", color=INK)
+    ax = axes[-1]
+    for m in COLORS:
+        xy = [(final[r["name"]]["_layers"][-1], final[r["name"]].get("retention_heldout")) for r in runs
+              if r["method"] == m and final[r["name"]].get("retention_heldout") is not None]
+        if xy:
+            ax.scatter(*zip(*xy), s=46, marker=MARKERS[m], color=COLORS[m], label=m, zorder=3)
+    ax.set_title("Last-layer drift vs held-out retention", color=INK, fontsize=11, loc="left")
+    ax.set_xlabel("last-layer CKA to the base model", color=INK)
+    ax.set_ylabel("held-out retention (points)", color=INK)
+    ax.legend(frameon=False, fontsize=8)
+    for ax in axes:
+        ax.grid(color=GRID, lw=0.8)
+        ax.set_axisbelow(True)
+        for side in ("top", "right"):
+            ax.spines[side].set_visible(False)
+        for side in ("left", "bottom"):
+            ax.spines[side].set_color(MUTED)
+        ax.tick_params(colors=MUTED)
+    fig.suptitle("Representation drift from the base model (stage III, seed 0, final models)", color=INK, fontsize=11)
+    fig.tight_layout()
+    fig.savefig(out / "drift_layers.png", dpi=150)
     plt.close(fig)
 
 

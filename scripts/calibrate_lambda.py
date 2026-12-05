@@ -5,7 +5,8 @@
         --out results/calibration/grad_ratio_lam-sft-s0.json
 
 For each regulariser R (the non-CE losses of the given train configs), on
-training batches of the given data, with the student = an already-adapted
+training batches of the given data (a regulariser on another stream, e.g.
+cka_pt's C4 anchor, on that stream's batches), with the student = an already-adapted
 checkpoint and the teacher = each config's teacher (frozen base by default):
 
     lambda_ref(R) = median over steps of ||grad L_CE|| / ||grad L_R||
@@ -30,7 +31,7 @@ from pathlib import Path
 import torch
 
 from ckallm.benchmarks.olmes import checkpoint_dir
-from ckallm.config import load_config
+from ckallm.config import load_config, resolve_ref
 from ckallm.data.batching import MicroBatchStream, PadCollator
 from ckallm.data.pipeline import load_dataset
 from ckallm.losses import build_losses
@@ -100,33 +101,49 @@ def main():
                 teacher_of[name] = key
     losses = build_losses(specs, num_layers=num_layers)
 
+    # Each loss draws from its own stream, as in training: "train" is --data, any other stream
+    # (e.g. cka_pt's "anchor") the config's data.<stream>; seeded like the trainer's (train first).
+    # The trainer loads other streams before the train data installs its chat template (part of
+    # the processed-data fingerprint), so they are found with a fresh tokenizer here too.
+    data, data_names = {"train": train}, {"train": manifest["name"]}
+    for path in args.configs:
+        for name, ref in load_config(ROOT / path)["data"].items():
+            if name not in data and ref and any(l.stream == name for l in losses):
+                ds, _, m = load_dataset(resolve_ref(ref, ROOT), load_tokenizer_from_spec(mcfg["init"]), build=False)
+                data[name], data_names[name] = ds, m["name"]
+
     b = base["batch"]
     micro = args.micro or b["micro_size"]
     accum = b["global_size"] // micro
-    stream = MicroBatchStream(train, micro, PadCollator(tokenizer.pad_token_id, b.get("pad_to_multiple_of", 8)),
-                              seed=args.seed, group_by_length=accum)
-    for _ in range(args.skip_steps * accum):
-        next(stream)
+    collate = PadCollator(tokenizer.pad_token_id, b.get("pad_to_multiple_of", 8))
+    streams = {s: MicroBatchStream(data[s], micro, collate, seed=args.seed + i, group_by_length=accum)
+               for i, s in enumerate(sorted(data, key=lambda s: s != "train"))}
+    for stream in streams.values():
+        for _ in range(args.skip_steps * accum):
+            next(stream)
     params = subset_params(model, args.subset)
     autocast = torch.autocast(device.type, dtype=torch.bfloat16) if base["precision"] == "bf16" else None
 
     rows = []
     for step in range(args.steps):
-        batches = [next(stream) for _ in range(accum)]
-        counts = {l.name: max(sum(l.count(mb) for mb in batches), 1.0) for l in losses}
+        batches = {s: [next(stream) for _ in range(accum)] for s, stream in streams.items()}
+        counts = {l.name: max(sum(l.count(mb) for mb in batches[l.stream]), 1.0) for l in losses}
         acc = GradAccumulator([p for _, p in params], [l.name for l in losses])
         values = {l.name: 0.0 for l in losses}
-        for mb in batches:
-            batch = {k: v.to(device) for k, v in mb.items()}
-            with autocast or torch.autocast(device.type, enabled=False):
-                student = forward(model, batch, True)
-                outs = {key: t(batch, True) for key, t in teachers.items()}
-                for loss in losses:
-                    v = loss(batch, student, outs.get(teacher_of[loss.name])) / counts[loss.name]
-                    values[loss.name] += float(v.detach())
-                    if v.requires_grad:
-                        acc.add(loss.name, v, retain_graph=True)
-            del student, outs
+        for i in range(accum):
+            for s in streams:
+                group = [l for l in losses if l.stream == s]
+                batch = {k: v.to(device) for k, v in batches[s][i].items()}
+                with autocast or torch.autocast(device.type, enabled=False):
+                    student = forward(model, batch, True)
+                    outs = {key: t(batch, True) for key, t in teachers.items()
+                            if any(teacher_of[l.name] == key for l in group)}
+                    for loss in group:
+                        v = loss(batch, student, outs.get(teacher_of[loss.name])) / counts[loss.name]
+                        values[loss.name] += float(v.detach())
+                        if v.requires_grad:
+                            acc.add(loss.name, v, retain_graph=True)
+                del student, outs
         norms = acc.norms()
         row = {"step": step, "values": values, "grad_norms": norms,
                "ratio": {n: norms["ce"] / norms[n] if norms[n] > 0 else None for n in norms if n != "ce"},
@@ -138,7 +155,8 @@ def main():
                            for n in norms), flush=True)
         del acc
 
-    result = {"student": args.student, "student_spec": spec, "data": manifest["name"], "subset": args.subset,
+    result = {"student": args.student, "student_spec": spec, "data": manifest["name"], "streams": data_names,
+              "subset": args.subset,
               "subset_params": sum(p.numel() for _, p in params), "steps": args.steps, "seed": args.seed,
               "skip_steps": args.skip_steps, "global_batch": b["global_size"], "configs": args.configs,
               "regularizers": {}, "rows": rows, "seconds": round(time.time() - t0)}
