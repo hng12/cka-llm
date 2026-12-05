@@ -22,6 +22,7 @@ import argparse
 import datetime
 import getpass
 import json
+import os
 import shutil
 import subprocess
 
@@ -38,6 +39,8 @@ MAX_EVAL_ATTEMPTS = 3   # automatic evaluation attempts per (model, arguments), 
 MAX_RESUME_ATTEMPTS = 2  # automatic relaunches of a died run from the same checkpoint
 MIN_FREE_GB = 100       # a run needs ~36 GB while it saves a checkpoint (old + new state); 2026-11-24
                         # every running job died of "disk quota exceeded"
+MIN_FREE_FILES = 1_000  # the shared project space also has a file-count quota (5M), full on 2026-12-02;
+                        # a run writes ~10 files per snapshot, its evaluation ~300
 
 
 def queued() -> set[str]:
@@ -273,6 +276,7 @@ def main():
             entry = json.loads(line)
             launched.setdefault(entry["run"], entry["stage"])
         free_gb = shutil.disk_usage(CHECKPOINTS).free / 2**30
+        free_files = os.statvfs(CHECKPOINTS).f_favail
         for name, stage in launched.items():
             st = status(name, jobs, packs) if name in runs else "finished"
             if st == "finished" or st.startswith("queued"):
@@ -284,8 +288,9 @@ def main():
                 print(f"NEEDS ATTENTION: {name} ({st}) died {attempts[key]} times after resuming from {key}; "
                       f"see logs/train-{name}-*.out")
                 continue
-            if free_gb < MIN_FREE_GB:
-                print(f"NEEDS ATTENTION: not resuming {name} ({st}): {free_gb:.0f} GB free < {MIN_FREE_GB} GB")
+            if free_gb < MIN_FREE_GB or free_files < MIN_FREE_FILES:
+                print(f"NEEDS ATTENTION: not resuming {name} ({st}): {free_gb:.0f} GB and {free_files} files free "
+                      f"(need {MIN_FREE_GB} GB and {MIN_FREE_FILES})")
                 continue
             if args.dry_run:
                 print(f"would resume {name} ({st}) from {key}")

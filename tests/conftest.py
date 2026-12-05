@@ -30,10 +30,18 @@ def _sentence(rng, lo=4, hi=25):
     return " ".join(rng.choice(WORDS) for _ in range(rng.randint(lo, hi)))
 
 
+def _local_cache(tmp_path, monkeypatch):
+    """Keep this test's data and the datasets library's cache of its temporary files in tmp_path:
+    in the project's .hf_cache they were never reused (~17 files per test) and 526 of them helped
+    fill the shared file quota (2026-12-05)."""
+    monkeypatch.setattr("ckallm.data.pipeline.DATA", tmp_path / "data")
+    monkeypatch.setattr("datasets.config.HF_DATASETS_CACHE", str(tmp_path / "hf_datasets"))
+
+
 @pytest.fixture
 def chat_data(tmp_path, monkeypatch):
     """Data config for 64 synthetic conversations (some multi-turn, some with a system turn)."""
-    monkeypatch.setattr("ckallm.data.pipeline.DATA", tmp_path / "data")
+    _local_cache(tmp_path, monkeypatch)
     rng = random.Random(0)
     path = tmp_path / "chat.jsonl"
     with open(path, "w") as f:
@@ -51,7 +59,7 @@ def chat_data(tmp_path, monkeypatch):
 @pytest.fixture
 def text_data(tmp_path, monkeypatch):
     """Data config for synthetic plain-text documents (the `anchor` stream)."""
-    monkeypatch.setattr("ckallm.data.pipeline.DATA", tmp_path / "data")
+    _local_cache(tmp_path, monkeypatch)
     rng = random.Random(1)
     path = tmp_path / "text.jsonl"
     with open(path, "w") as f:
