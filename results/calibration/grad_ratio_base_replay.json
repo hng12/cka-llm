@@ -1,0 +1,153 @@
+{
+ "student": "base",
+ "student_spec": {
+  "repo": "allenai/OLMo-2-0425-1B",
+  "revision": "f83cd641d4f00954eb25c781e0ac360debb3239e"
+ },
+ "data": "tulu3_sft",
+ "streams": {
+  "train": "tulu3_sft",
+  "anchor": "c4_train"
+ },
+ "subset": "blocks",
+ "subset_params": 1073872896,
+ "steps": 1,
+ "seed": 0,
+ "skip_steps": 0,
+ "global_batch": 128,
+ "configs": [
+  "configs/train/cka_pt.yaml",
+  "configs/train/replay.yaml",
+  "configs/train/kl_pt.yaml"
+ ],
+ "regularizers": {
+  "cka_pt": {
+   "spec": {
+    "type": "cka",
+    "weight": 0.1,
+    "layers": "all",
+    "positions": "all",
+    "granularity": "sequence",
+    "stream": "anchor",
+    "name": "cka_pt"
+   },
+   "lambda_ref": 506399601.5814667,
+   "ratio_min": 506399601.5814667,
+   "ratio_max": 506399601.5814667,
+   "quartiles": null,
+   "value_mean": 0.0,
+   "grad_norm_median": 2.835028656278382e-09,
+   "cosine_median": -0.0011225364025522352
+  },
+  "replay": {
+   "spec": {
+    "type": "ce",
+    "name": "replay",
+    "weight": 0.1,
+    "stream": "anchor"
+   },
+   "lambda_ref": 0.9652853944558456,
+   "ratio_min": 0.9652853944558456,
+   "ratio_max": 0.9652853944558456,
+   "quartiles": null,
+   "value_mean": 2.8634566590189934,
+   "grad_norm_median": 1.487287998199463,
+   "cosine_median": 0.017106010657345017
+  },
+  "kl_pt": {
+   "spec": {
+    "type": "kl",
+    "weight": 0.1,
+    "positions": "all",
+    "temperature": 1.0,
+    "direction": "forward",
+    "stream": "anchor",
+    "name": "kl_pt"
+   },
+   "lambda_ref": 129949.64470146244,
+   "ratio_min": 129949.64470146244,
+   "ratio_max": 129949.64470146244,
+   "quartiles": null,
+   "value_mean": 0.0,
+   "grad_norm_median": 1.1047797670471482e-05,
+   "cosine_median": -0.00816169711773297
+  }
+ },
+ "rows": [
+  {
+   "step": 0,
+   "values": {
+    "ce": 1.3443450443446636,
+    "cka_pt": 0.0,
+    "replay": 2.8634566590189934,
+    "kl_pt": 0.0
+   },
+   "grad_norms": {
+    "ce": 1.4356573820114136,
+    "cka_pt": 2.835028656278382e-09,
+    "replay": 1.487287998199463,
+    "kl_pt": 1.1047797670471482e-05
+   },
+   "ratio": {
+    "cka_pt": 506399601.5814667,
+    "replay": 0.9652853944558456,
+    "kl_pt": 129949.64470146244
+   },
+   "cosine": {
+    "cka_pt": -0.0011225364025522352,
+    "replay": 0.017106010657345017,
+    "kl_pt": -0.00816169711773297
+   }
+  }
+ ],
+ "seconds": 33,
+ "environment": {
+  "libraries": {
+   "python": "3.12.13",
+   "torch": "2.11.0+cu128",
+   "transformers": "5.19.0",
+   "tokenizers": "0.23.3",
+   "datasets": "5.1.0",
+   "numpy": "2.5.4",
+   "peft": "0.21.2",
+   "accelerate": "1.15.0",
+   "safetensors": "0.8.0",
+   "huggingface-hub": "2.2.0",
+   "wandb": "0.31.0",
+   "pyarrow": "26.0.0",
+   "cuda": "12.8",
+   "cudnn": 91900
+  },
+  "hardware": {
+   "host": "a1126u02n01.mghpcc.ycrc.yale.edu",
+   "platform": "Linux-5.14.0-570.140.1.el9_6.x86_64-x86_64-with-glibc2.34",
+   "cpus": 48,
+   "slurm_job_id": "35891628",
+   "argv": [
+    "scripts/calibrate_lambda.py",
+    "--student",
+    "base",
+    "--configs",
+    "configs/train/cka_pt.yaml",
+    "configs/train/replay.yaml",
+    "configs/train/kl_pt.yaml",
+    "--steps",
+    "1",
+    "--out",
+    "results/calibration/grad_ratio_base_replay.json"
+   ],
+   "runs_sharing_gpu": 1,
+   "gpu_memory_fraction": null,
+   "gpu": "NVIDIA H200",
+   "gpu_memory_gb": 139.8,
+   "gpu_capability": "9.0",
+   "driver": "580.178.04"
+  },
+  "git_commit": "aeebb7c84ad8ad582acc5675cb2d57d5799a7e3f",
+  "git_dirty": true
+ },
+ "ce": {
+  "value_mean": 1.3443450443446636,
+  "grad_norm_median": 1.4356573820114136
+ }
+}

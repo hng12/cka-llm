@@ -1,5 +1,5 @@
 #!/bin/bash
-# Keeps an experiment's evaluations and report current without anyone logged in:
+# Keeps the experiments' evaluations and report current without anyone logged in:
 # submits missing evaluations (failed auto-evaluations get one retry), deletes the weights of
 # snapshots whose evaluations all exist (the shared disk is nearly full), regenerates
 # results/experiments/main/report.md (and the pilot's), then resubmits itself every
@@ -34,15 +34,20 @@ fi
 source env.sh
 export HF_HUB_OFFLINE=1 HF_DATASETS_OFFLINE=1
 M=configs/experiments/cka_main.yaml
-python scripts/experiment.py $M evaluate
-python scripts/experiment.py $M resume
-python scripts/experiment.py $M prune
+MANIFESTS="$M configs/experiments/dip.yaml"   # the repetition experiment (2026-12-08) is kept too
+for m in $MANIFESTS; do
+    python scripts/experiment.py $m evaluate
+    python scripts/experiment.py $m resume
+    python scripts/experiment.py $m prune
+done
 python scripts/report.py $M > /dev/null && echo "report: results/experiments/main/report.md"
 python scripts/report.py configs/sweeps/lambda.yaml > /dev/null && echo "pilot report: results/experiments/lam/report.md"
-python scripts/experiment.py $M list
+for m in $MANIFESTS; do python scripts/experiment.py $m list; done
 if [ -f HOLD ]; then echo "HOLD exists: not rescheduling"; exit 0; fi
-if python scripts/experiment.py $M pending; then
+pending=0
+for m in $MANIFESTS; do python scripts/experiment.py $m pending && pending=1; done
+if [ $pending = 1 ]; then
     sbatch --begin=now+4hours slurm/keeper.sbatch
 else
-    echo "every run of $M is finished and evaluated: not rescheduling"
+    echo "every run of $MANIFESTS is finished and evaluated: not rescheduling"
 fi

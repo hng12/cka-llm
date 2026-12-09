@@ -1,0 +1,46 @@
+# Does repeating the data cause plain SFT's mid-run recovery? In the main experiment, SFT's
+# general-text scores (HellaSwag; MMLU/ARC after removing letter bias) sink during epoch 1 and
+# recover between 50% and 75%, when two things change at once: the data start repeating and the
+# learning rate has decayed to half its peak (scripts/mc_dip.py, 2026-12-08). Two runs with the
+# same learning rate at every step, differing only in whether the second half repeats data:
+#
+#   sft_new   the full mixture for one epoch (6,717 steps): new data throughout
+#   sft_rep   a random half of the mixture for two epochs (6,717 steps): repeats from step ~3,358
+#
+# Same recipe otherwise (lr 3e-5, linear schedule over 6,717 steps, batch 128, seed 0). Snapshots
+# every ~420 steps, scored on the retention tasks (HellaSwag is the primary signal; TriviaQA and
+# NaturalQuestions track fact recall, which never recovered). The arms should match at the
+# midpoint. Expected: only sft_rep rebounds (+2-3 HellaSwag after step 3,358) if repetition
+# causes the recovery; both if the schedule does; neither if it needs something else.
+#
+#   python scripts/experiment.py configs/experiments/dip.yaml submit repeat   # done 2026-12-08
+#   python scripts/experiment.py configs/experiments/dip.yaml evaluate        # also run by the keeper
+
+name: dip
+planned_steps: 6717
+
+methods:
+  sft_new: {config: configs/train/sft_1ep.yaml}
+  sft_rep: {config: configs/train/sft_rep.yaml}
+# The arms differ in these keys on purpose (checked otherwise identical at launch):
+also_varies: [data.train, train.epochs, checkpoint.snapshot_every_epochs]
+
+common:
+  eval.every: 250                           # held-out SFT / C4 CE and drift: a finer trajectory
+  diagnostics.grad_norms_every: 200
+  loggers.0.tags: [cka-main, dip]
+  auto_eval:
+    jobs: ["--group retention --full --parallel 3"]
+    # GSM8K and IFEval from the midpoint on: in the main runs GSM8K made its biggest later gain in
+    # the quarter after the epoch boundary (+4.8 on average, positive in all 32 complete runs,
+    # against +1.8 the quarter before); these runs show whether that is repetition too. Added after
+    # the two runs were submitted (2026-12-08), so their trainers do not know about it: `evaluate`
+    # (the keeper, every 4 hours) submits these jobs instead.
+    jobs_from_step: {3358: ["--group learning --full --parallel 2"]}
+
+# Snapshot weights kept after scoring (`prune` deletes the rest): the midpoint of both arms and the
+# three sft_rep snapshots after it, for the mechanism test (~15 GB).
+keep_snapshots: {sft_new: [3358], sft_rep: [3358, 3778, 4198, 4617]}
+
+stages:
+  repeat: {methods: [sft_new, sft_rep], lr: [3.0e-5], seeds: [0]}

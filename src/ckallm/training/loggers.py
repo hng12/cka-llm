@@ -26,8 +26,10 @@ DISPLAY = {"kl": "KL", "mse": "MSE", "cosine": "Cos", "cka": "CKA", "lora": "LoR
 
 def _loss_tag(spec: dict) -> str:
     t, w = spec["type"], spec.get("weight", 1.0)
-    if t == "ce":
+    if t == "ce" and spec.get("stream", "train") == "train":
         return "SFT"
+    if t == "ce":   # replay: cross-entropy on another stream
+        return f"CE({w:g})@{spec['stream']}"
     args = [f"{w:g}"]
     if t in ("cka", "mse", "cosine"):
         args.append(str(spec.get("layers", "all")))

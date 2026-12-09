@@ -1,0 +1,8 @@
+# Replay: SFT plus plain next-token training on the C4 anchor stream, the same batches cka_pt
+# anchors on: the standard rehearsal baseline for cka_pt (added 2026-12-05). No teacher.
+inherit: sft.yaml
+data:
+  anchor: configs/data/c4_train.yaml
+losses:
+  - {type: ce}
+  - {type: ce, name: replay, weight: 0.1, stream: anchor}

@@ -1,0 +1,8 @@
+# KL to the frozen base model's next-token distributions on the C4 anchor stream: an anchor on
+# the outputs, on the same batches as cka_pt (added 2026-12-05).
+inherit: kl.yaml
+data:
+  anchor: configs/data/c4_train.yaml
+losses:
+  - {type: ce}
+  - {type: kl, weight: 0.1, positions: all, temperature: 1.0, direction: forward, stream: anchor}

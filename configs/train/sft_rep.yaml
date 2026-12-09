@@ -1,0 +1,12 @@
+# Repetition experiment, arm "repeated data": plain SFT on a random half of the mixture for two
+# epochs (6,717 steps; the data start repeating at step ~3,358), snapshots every 1/8 of its epoch
+# (~420 steps). Paired with sft_1ep.yaml: same steps, same schedule, same lr at every step; the
+# two arms should match at the midpoint, before the data repeat.
+inherit: sft.yaml
+data:
+  train: configs/data/tulu3_sft_half.yaml
+train:
+  epochs: 2
+  max_steps: 6717
+checkpoint:
+  snapshot_every_epochs: 0.125

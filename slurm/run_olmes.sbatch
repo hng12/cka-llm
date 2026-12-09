@@ -11,7 +11,7 @@
 #SBATCH --gpus=h100:1   # one GPU type for every model: kernels differ across hardware
 #SBATCH --cpus-per-task=8
 #SBATCH --mem=64G
-#SBATCH --time=12:00:00
+#SBATCH --time=3:00:00   # 2026-12-09: was 12 h; the longest of 156 jobs took 1 h 21 min, and short jobs backfill
 #SBATCH --output=logs/%x-%j.out
 
 set -eo pipefail

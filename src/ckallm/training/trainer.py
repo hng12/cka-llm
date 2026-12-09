@@ -15,7 +15,9 @@ export (Hugging Face format + chat template, ready for OLMES) follow.
 Runs stop cleanly before a Slurm time limit: on SIGUSR1 or SIGTERM the trainer
 finishes the current step, saves a resumable checkpoint and raises
 TimeLimitExit (scripts/train.py then exits with code 75 and slurm/train.sbatch
-resubmits the same command, which resumes).
+resubmits the same command, which resumes). A run whose directory holds PAUSE_AT
+(a step number) checkpoints at that step and stops the same way as under HOLD;
+scripts/experiment.py pause / continue write and remove it.
 """
 
 import contextlib
@@ -52,6 +54,7 @@ from ckallm.training.repro import configure_determinism, environment, seed_every
 EXIT_RESUBMIT = 75   # "checkpointed before the time limit; resubmit to continue"
 EXIT_HELD = 76       # "checkpointed because ROOT/HOLD exists; do not resubmit"
 HOLD = ROOT / "HOLD"  # create to pause every run (they checkpoint and stop); delete + resubmit to resume
+PAUSE_FILE = "PAUSE_AT"  # <run dir>/PAUSE_AT = a step: this run checkpoints there and stops (exit EXIT_HELD)
 
 
 class TimeLimitExit(Exception):
@@ -59,7 +62,7 @@ class TimeLimitExit(Exception):
 
 
 class HoldExit(Exception):
-    """Raised after the trainer checkpointed because the HOLD file exists."""
+    """Raised after the trainer checkpointed because the HOLD file exists or the run reached PAUSE_AT."""
 
 
 def git_commit() -> str:
@@ -336,6 +339,8 @@ class Trainer:
         grad_every = cfg["diagnostics"].get("grad_norms_every") or 0
         if self.step == 0 and cfg["eval"].get("at_start"):
             self.evaluate()   # the starting model: the reference point of every trajectory
+        if (pause := self._pause_step()) is not None and pause <= self.step:
+            raise HoldExit(f"{PAUSE_FILE} {pause}")   # (re)started at or past its pause step: nothing to do
         window_start, window_tokens, window_steps = time.time(), 0, 0
         while self.step < self.total_steps:
             values, info = self.train_step(grad_norms=bool(grad_every) and self.step % grad_every == 0)
@@ -375,12 +380,21 @@ class Trainer:
                 self.save_checkpoint()
                 self.record({"event": f"held ({HOLD} exists); resumable checkpoint at step {self.step}"})
                 raise HoldExit(str(HOLD))
+            if not last and (pause := self._pause_step()) is not None and self.step >= pause:
+                self.save_checkpoint()
+                self.record({"event": f"paused ({PAUSE_FILE} {pause}); resumable checkpoint at step {self.step}"})
+                raise HoldExit(f"{PAUSE_FILE} {pause}")
         self.evaluate()
         final = self.export(self.run_dir / "final")
         if not self.cfg["checkpoint"].get("keep_after_export", False):
             # resumable state (~18 GB for full fine-tuning) is only needed until the export
             shutil.rmtree(self.run_dir / "checkpoints", ignore_errors=True)
         return final
+
+    def _pause_step(self) -> int | None:
+        """The step in <run dir>/PAUSE_AT, read every step (a stat on NFS every few seconds)."""
+        path = self.run_dir / PAUSE_FILE
+        return int(path.read_text()) if path.exists() else None
 
     def _position(self) -> dict:
         out = {"epoch": self.counters["examples"] / self.train_rows, "tokens_seen": self.counters["tokens"],
@@ -601,7 +615,12 @@ class Trainer:
         A failed submission is logged, never fatal: scripts/experiment.py
         submits missing evaluations later."""
         spec = self.cfg.get("auto_eval") or {}
-        jobs = list(spec.get("jobs", [])) + (list(spec.get("final_jobs", [])) if is_final else [])
+        jobs = list(spec.get("jobs", []))
+        for start, extra in (spec.get("jobs_from_step") or {}).items():   # e.g. more tasks from the midpoint on
+            if is_final or self.step >= int(start):
+                jobs += list(extra)
+        if is_final:
+            jobs += list(spec.get("final_jobs", []))
         if not jobs or not shutil.which("sbatch"):
             return
         model = self.cfg["run_name"] if is_final else f"{self.cfg['run_name']}@{self.step}"

@@ -95,11 +95,14 @@ def main():
             teachers[key] = TEACHERS.build(tcfg, student=init, student_spec=mcfg["init"], device=device,
                                            attn_implementation=mcfg["attn_implementation"])
         for s in cfg["losses"]:
-            if s["type"] != "ce":
+            if s["type"] != "ce" or s.get("stream", "train") != "train":   # all but the SFT cross-entropy
                 name = Path(path).stem
                 specs.append({**s, "name": name})
                 teacher_of[name] = key
     losses = build_losses(specs, num_layers=num_layers)
+    for loss in losses:
+        if not loss.needs_teacher:   # e.g. replay's cross-entropy on the anchor stream
+            teacher_of[loss.name] = None
 
     # Each loss draws from its own stream, as in training: "train" is --data, any other stream
     # (e.g. cka_pt's "anchor") the config's data.<stream>; seeded like the trainer's (train first).

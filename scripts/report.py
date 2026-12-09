@@ -47,11 +47,11 @@ LEARNING = ["ifeval::tulu", "gsm8k::tulu"]
 HELDOUT = ["triviaqa::olmes", "agi_eval_english:1shot::olmes", "mmlu_pro:mc::none"]
 BASE = "base-chat"          # the base model exported with the chat template (scripts/export_model.py)
 COLORS = {"sft": "#2a78d6", "cka": "#eb6834", "cka_mid": "#1baf7a", "mse": "#eda100", "cka_ema": "#e87ba4",
-          "cka_pt": "#7d5ad6"}
-MARKERS = {"sft": "o", "cka": "s", "cka_mid": "^", "mse": "D", "cka_ema": "v", "cka_pt": "P"}
+          "cka_pt": "#7d5ad6", "replay": "#8c6d4f", "kl_pt": "#1f9fb4"}
+MARKERS = {"sft": "o", "cka": "s", "cka_mid": "^", "mse": "D", "cka_ema": "v", "cka_pt": "P", "replay": "X", "kl_pt": "*"}
 INK, MUTED, GRID = "#2b2b2b", "#6b6b6b", "#e4e4e4"
 CURVE_STAGES = ("curve_sft", "curve_weight", "curve_lr")
-EXTRA_STAGES = ("curve_pt",)   # arms shown against the curves, outside L* and the stage IV choice
+EXTRA_STAGES = ("curve_pt", "curve_pt_lr", "curve_pt_hi", "replay_screen")   # arms shown against the curves, outside L* and the stage IV choice
 MATCH_TOLERANCE = 0.5   # points of learning (~ the seed sd of learning, stage I)
 
 

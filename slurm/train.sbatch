@@ -12,7 +12,8 @@
 #SBATCH --gpus=h200:1           # one GPU type for every method: kernels differ across hardware
 #SBATCH --cpus-per-task=6       # gpu_h200 allows at most 6 CPUs per GPU (2026-11)
 #SBATCH --mem=96G
-#SBATCH --time=24:00:00
+#SBATCH --time=13:00:00         # 2026-12-09: was 24 h; shorter chunks backfill into the H200 queue (PI jobs outrank
+                                # the course account by 2x), and an SFT epoch takes ~10.5 h; longer runs chain
 #SBATCH --signal=B:USR1@900
 #SBATCH --output=logs/%x-%j.out
 

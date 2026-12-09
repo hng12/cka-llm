@@ -1,6 +1,6 @@
 # Experiment `main`: learning vs retention
 
-Generated 2026-12-05 12:35 from `configs/experiments/cka_main.yaml`. All numbers are measured (our runs), on every instance. Benchmark scores in points; cross-entropies in nats. Tuning sets (used to choose lr and λ): learning = mean(ifeval::tulu, gsm8k::tulu); retention = mean(mmlu:mc::olmes, arc_challenge:mc::olmes, hellaswag:rc::olmes, naturalqs::olmes); held-out SFT and C4 CE. Held-out retention = mean(triviaqa::olmes, agi_eval_english:1shot::olmes, mmlu_pro:mc::none): reported only.
+Generated 2026-12-09 12:03 from `configs/experiments/cka_main.yaml`. All numbers are measured (our runs), on every instance. Benchmark scores in points; cross-entropies in nats. Tuning sets (used to choose lr and λ): learning = mean(ifeval::tulu, gsm8k::tulu); retention = mean(mmlu:mc::olmes, arc_challenge:mc::olmes, hellaswag:rc::olmes, naturalqs::olmes); held-out SFT and C4 CE. Held-out retention = mean(triviaqa::olmes, agi_eval_english:1shot::olmes, mmlu_pro:mc::none): reported only.
 
 ## Stage `noise_floor` (final models)
 
@@ -84,8 +84,38 @@ Seed variability (mean ± sample sd over seeds):
 | run | arm | lr | c | λ | seed | learning | retention | held-out ret. | ifeval | gsm8k | mmlu | arc_challenge | hellaswag | naturalqs | triviaqa | agi_eval | mmlu_pro | SFT CE | C4 CE | drift |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | base | - | - | - | - | - | 27.1 | 46.7 | 35.4 | 24.4 | 29.7 | 44.4 | 51.3 | 69.0 | 22.0 | 54.6 | 36.0 | 15.4 | 1.182 | 2.750 | 1 |
-| main-cka_pt-lr3e-05-c0.3-s0 | cka_pt | 3e-05 | 0.30 | 2.35 | 0 | - | - | - | - | - | - | - | - | - | - | - | - | - | - | - |
-| main-cka_pt-lr3e-05-c1-s0 | cka_pt | 3e-05 | 1.00 | 7.83 | 0 | - | - | - | - | - | - | - | - | - | - | - | - | - | - | - |
+| main-cka_pt-lr3e-05-c0.03-s0 | cka_pt | 3e-05 | 0.03 | 0.235 | 0 | 50.0 | 45.0 | 33.6 | 48.6 | 51.5 | 44.4 | 50.2 | 67.7 | 17.7 | 48.7 | 35.4 | 16.7 | 0.867 | 2.861 | 0.9634 |
+| main-cka_pt-lr3e-05-c0.1-s0 | cka_pt | 3e-05 | 0.10 | 0.783 | 0 | 49.7 | 45.1 | 33.8 | 48.1 | 51.3 | 44.1 | 50.9 | 67.7 | 17.8 | 49.0 | 35.5 | 16.8 | 0.867 | 2.848 | 0.9656 |
+| main-cka_pt-lr3e-05-c0.3-s0 | cka_pt | 3e-05 | 0.30 | 2.35 | 0 | 50.6 | 45.2 | 33.9 | 49.4 | 51.9 | 44.1 | 50.8 | 67.6 | 18.2 | 49.3 | 35.6 | 16.8 | 0.866 | 2.837 | 0.9671 |
+| main-cka_pt-lr3e-05-c1-s0 | cka_pt | 3e-05 | 1.00 | 7.83 | 0 | 50.5 | 45.4 | 34.1 | 48.2 | 52.8 | 44.4 | 51.1 | 67.8 | 18.2 | 50.0 | 35.8 | 16.6 | 0.866 | 2.824 | 0.9701 |
+| main-cka_pt-lr3e-05-c3-s0 | cka_pt | 3e-05 | 3.00 | 23.5 | 0 | 52.0 | 45.5 | 34.3 | 51.0 | 52.9 | 44.6 | 50.9 | 67.8 | 18.7 | 51.0 | 35.2 | 16.8 | 0.868 | 2.813 | 0.9736 |
+
+## Stage `curve_pt_lr` (final models)
+
+| run | arm | lr | c | λ | seed | learning | retention | held-out ret. | ifeval | gsm8k | mmlu | arc_challenge | hellaswag | naturalqs | triviaqa | agi_eval | mmlu_pro | SFT CE | C4 CE | drift |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| base | - | - | - | - | - | 27.1 | 46.7 | 35.4 | 24.4 | 29.7 | 44.4 | 51.3 | 69.0 | 22.0 | 54.6 | 36.0 | 15.4 | 1.182 | 2.750 | 1 |
+| main-cka_pt-lr1.5e-05-c0.3-s0 | cka_pt | 1.5e-05 | 0.30 | 2.35 | 0 | 49.3 | 45.9 | 34.6 | 46.8 | 51.8 | 44.6 | 51.1 | 68.4 | 19.4 | 51.7 | 35.6 | 16.5 | 0.882 | 2.799 | 0.9757 |
+| main-cka_pt-lr6e-05-c0.3-s0 | cka_pt | 6e-05 | 0.30 | 2.35 | 0 | 50.0 | 43.7 | 32.1 | 51.0 | 49.0 | 43.6 | 50.0 | 65.3 | 15.9 | 44.4 | 35.1 | 16.8 | 0.864 | 2.920 | 0.9515 |
+
+## Stage `curve_pt_hi` (final models)
+
+| run | arm | lr | c | λ | seed | learning | retention | held-out ret. | ifeval | gsm8k | mmlu | arc_challenge | hellaswag | naturalqs | triviaqa | agi_eval | mmlu_pro | SFT CE | C4 CE | drift |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| base | - | - | - | - | - | 27.1 | 46.7 | 35.4 | 24.4 | 29.7 | 44.4 | 51.3 | 69.0 | 22.0 | 54.6 | 36.0 | 15.4 | 1.182 | 2.750 | 1 |
+| main-cka_pt-lr3e-05-c10-s0 | cka_pt | 3e-05 | 10.00 | 78.3 | 0 | - | - | - | - | - | - | - | - | - | - | - | - | - | - | - |
+
+## Stage `replay_screen` (final models)
+
+| run | arm | lr | c | λ | seed | learning | retention | held-out ret. | ifeval | gsm8k | mmlu | arc_challenge | hellaswag | naturalqs | triviaqa | agi_eval | mmlu_pro | SFT CE | C4 CE | drift |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| base | - | - | - | - | - | 27.1 | 46.7 | 35.4 | 24.4 | 29.7 | 44.4 | 51.3 | 69.0 | 22.0 | 54.6 | 36.0 | 15.4 | 1.182 | 2.750 | 1 |
+| main-replay-lr3e-05-c0.3-s0 | replay | 3e-05 | 0.30 | 0.17 | 0 | - | - | - | - | - | - | - | - | - | - | - | - | - | - | - |
+| main-replay-lr3e-05-c1-s0 | replay | 3e-05 | 1.00 | 0.565 | 0 | - | - | - | - | - | - | - | - | - | - | - | - | - | - | - |
+| main-replay-lr3e-05-c3-s0 | replay | 3e-05 | 3.00 | 1.7 | 0 | - | - | - | - | - | - | - | - | - | - | - | - | - | - | - |
+| main-kl_pt-lr3e-05-c0.3-s0 | kl_pt | 3e-05 | 0.30 | 0.268 | 0 | - | - | - | - | - | - | - | - | - | - | - | - | - | - | - |
+| main-kl_pt-lr3e-05-c1-s0 | kl_pt | 3e-05 | 1.00 | 0.895 | 0 | - | - | - | - | - | - | - | - | - | - | - | - | - | - | - |
+| main-kl_pt-lr3e-05-c3-s0 | kl_pt | 3e-05 | 3.00 | 2.68 | 0 | - | - | - | - | - | - | - | - | - | - | - | - | - | - | - |
 
 ## Curves (stage III): learning vs retention per arm
 
@@ -123,6 +153,15 @@ Runs with results: sft 7/7, cka 7/7, cka_mid 7/7, mse 7/7
 | mse | 6e-05 | 0.30 | 0.537 | 46.5 | 44.2 | 32.3 |  |
 | mse | 3e-05 | 0.10 | 0.179 | 49.5 | 45.2 | 33.5 |  |
 | mse | 3e-05 | 0.03 | 0.0537 | 50.8 | 45.2 | 33.4 | ✓ |
+| cka_pt (extra) | 1.5e-05 | 0.30 | 2.35 | 49.3 | 45.9 | 34.6 | - |
+| cka_pt (extra) | 3e-05 | 0.10 | 0.783 | 49.7 | 45.1 | 33.8 | - |
+| cka_pt (extra) | 6e-05 | 0.30 | 2.35 | 50.0 | 43.7 | 32.1 | - |
+| cka_pt (extra) | 3e-05 | 0.03 | 0.235 | 50.0 | 45.0 | 33.6 | - |
+| cka_pt (extra) | 3e-05 | 1.00 | 7.83 | 50.5 | 45.4 | 34.1 | - |
+| cka_pt (extra) | 3e-05 | 0.30 | 2.35 | 50.6 | 45.2 | 33.9 | - |
+| cka_pt (extra) | 3e-05 | 3.00 | 23.5 | 52.0 | 45.5 | 34.3 | - |
+
+Extra arms (cka_pt) are shown against the curves but are not part of L* or the stage IV choice.
 
 **Matched learning level L\* = 50.4**: the highest learning score every arm reaches (the lowest of the arms' best learning scores).
 
@@ -182,8 +221,15 @@ Linear CKA between each layer's hidden states and the base model's on the held-o
 | mse | 3e-05 | 1.00 | 0.984 | 0.998 | 0.996 | 45.7 | 45.8 | 34.6 |
 | mse | 3e-05 | 3.00 | 0.993 | 0.999 | 0.998 | 40.1 | 45.8 | 34.5 |
 | mse | 6e-05 | 0.30 | 0.967 | 0.991 | 0.989 | 46.5 | 44.2 | 32.3 |
+| cka_pt | 1.5e-05 | 0.30 | 0.924 | 0.979 | 0.976 | 49.3 | 45.9 | 34.6 |
+| cka_pt | 3e-05 | 0.03 | 0.906 | 0.964 | 0.963 | 50.0 | 45.0 | 33.6 |
+| cka_pt | 3e-05 | 0.10 | 0.909 | 0.968 | 0.966 | 49.7 | 45.1 | 33.8 |
+| cka_pt | 3e-05 | 0.30 | 0.912 | 0.970 | 0.967 | 50.6 | 45.2 | 33.9 |
+| cka_pt | 3e-05 | 1.00 | 0.914 | 0.973 | 0.970 | 50.5 | 45.4 | 34.1 |
+| cka_pt | 3e-05 | 3.00 | 0.917 | 0.978 | 0.974 | 52.0 | 45.5 | 34.3 |
+| cka_pt | 6e-05 | 0.30 | 0.892 | 0.956 | 0.952 | 50.0 | 43.7 | 32.1 |
 
-The last layer drifts the most in 28 of 28 runs. Correlation across these runs (Pearson r) with retention / held-out retention: last layer 0.38 / 0.41; middle third 0.45 / 0.41; mean 0.52 / 0.50.
+The last layer drifts the most in 35 of 35 runs. Correlation across these runs (Pearson r) with retention / held-out retention: last layer 0.36 / 0.37; middle third 0.44 / 0.39; mean 0.50 / 0.47.
 
-32/34 runs have a final model.
+39/46 runs have a final model.
 

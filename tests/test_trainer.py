@@ -8,6 +8,7 @@ import pytest
 
 from ckallm.config import deep_merge
 from ckallm.training import Trainer
+from ckallm.training.trainer import HoldExit
 from tests.conftest import train_config
 
 CE = {"type": "ce"}
@@ -75,6 +76,30 @@ def test_resume_matches_uninterrupted(chat_data, tmp_path):
     b = {r["step"]: r for r in rows(tmp_path / "b") if "train/ce" in r}
     for step in (3, 4):
         for key in ("train/ce", "train/cka", "weight/cka"):
+            assert b[step][key] == pytest.approx(a[step][key], rel=1e-5), (step, key)
+
+
+def test_paused_run_is_an_exact_prefix(chat_data, tmp_path):
+    cfg = train_config(chat_data, losses=[CE, {"type": "cka", "weight": 0.5, "max_tokens": 16}],
+                       train={"max_steps": 4})
+    Trainer(cfg, tmp_path / "a").fit()
+
+    run = tmp_path / "b"
+    run.mkdir()
+    (run / "PAUSE_AT").write_text("2\n")
+    with pytest.raises(HoldExit):
+        Trainer(cfg, run).fit()
+    with pytest.raises(HoldExit):                          # restarted while paused: no step is taken
+        Trainer(cfg, run).fit()
+    assert max(r["step"] for r in rows(run) if "train/ce" in r) == 2
+    assert any("paused" in r.get("event", "") for r in rows(run))
+    (run / "PAUSE_AT").unlink()                            # continue
+    Trainer(cfg, run).fit()
+
+    a = {r["step"]: r for r in rows(tmp_path / "a") if "train/ce" in r}
+    b = {r["step"]: r for r in rows(run) if "train/ce" in r}
+    for step in (3, 4):
+        for key in ("train/ce", "train/cka"):
             assert b[step][key] == pytest.approx(a[step][key], rel=1e-5), (step, key)
 
 

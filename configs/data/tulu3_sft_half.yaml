@@ -1,0 +1,8 @@
+# A random half of the SFT mixture, for the repetition experiment (configs/experiments/dip.yaml):
+# two epochs of this half take the same 6,717 steps as one epoch of the full mixture, with the
+# epoch boundary at step ~3,358. Same seeded shuffle as tulu3_sft.yaml, so the held-out 2,000 are
+# the same conversations and the half is a prefix of the full data order. 434,000 conversations
+# -> ~431,800 rows -> ~429,800 train rows -> 3,358 steps per epoch at batch 128 (rows / conversation
+# = 0.995, from the full and 100k builds).
+inherit: tulu3_sft.yaml
+select: {num_examples: 434000, seed: 0}

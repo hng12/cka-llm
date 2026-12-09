@@ -1,0 +1,38 @@
+{
+ "model": "main-cka_pt-lr6e-05-c0.3-s0",
+ "registry_entry": {
+  "path": "checkpoints/main-cka_pt-lr6e-05-c0.3-s0/final",
+  "role": "ours"
+ },
+ "suite": "hellaswag:rc::olmes",
+ "limit": null,
+ "seed": null,
+ "full": true,
+ "returncode": 0,
+ "command": [
+  "/tmp/cpsc4880_wn94/venv-olmes-1792215689-8301701120/bin/python",
+  "-m",
+  "oe_eval.launch",
+  "--model",
+  "/nfs/roberts/project/cpsc4880/cpsc4880_wn94/cka-llm/checkpoints/main-cka_pt-lr6e-05-c0.3-s0/final",
+  "--model-args",
+  "{\"max_length\": 4096}",
+  "--task",
+  "hellaswag:rc::olmes",
+  "--output-dir",
+  "/nfs/roberts/project/cpsc4880/cpsc4880_wn94/cka-llm/results/olmes/main-cka_pt-lr6e-05-c0.3-s0/hellaswag_rc__olmes_full",
+  "--batch-size",
+  "8",
+  "--gpus",
+  "1",
+  "--limit",
+  "1000000000"
+ ],
+ "olmes_commit": "5a51f502d463b8cdc4a2dcad7d7096c41ff1197e",
+ "code_commit": "aeebb7c84ad8ad582acc5675cb2d57d5799a7e3f",
+ "host": "a1127u19n01.mghpcc.ycrc.yale.edu",
+ "gpu": "NVIDIA H100 80GB HBM3",
+ "slurm_job_id": "35990226",
+ "start": "2026-12-06T23:56:24",
+ "end": "2026-12-07T00:48:09"
+}

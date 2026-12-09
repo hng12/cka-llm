@@ -1,0 +1,11 @@
+# Repetition experiment, arm "new data throughout": plain SFT on the full mixture for one epoch
+# (6,717 steps; every batch is new data), snapshots every 1/16 epoch (~420 steps).
+# Paired with sft_rep.yaml: same steps, same schedule, same lr at every step.
+inherit: sft.yaml
+data:
+  train: configs/data/tulu3_sft.yaml
+train:
+  epochs: 1
+  max_steps: 6717
+checkpoint:
+  snapshot_every_epochs: 0.0625

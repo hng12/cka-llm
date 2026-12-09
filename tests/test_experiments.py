@@ -49,7 +49,7 @@ def test_anchor_stream_is_part_of_the_method_but_the_sft_data_stays_controlled(m
         stage_runs(manifest, "curve_pt")
     manifest["methods"]["cka_pt"]["lambda_ref"] = 5.0
     pt = stage_runs(manifest, "curve_pt")
-    assert [(r["c"], r["weight"]) for r in pt] == [(0.3, 1.5), (1, 5.0)]
+    assert [(r["c"], r["weight"]) for r in pt] == [(0.03, 0.15), (0.1, 0.5), (0.3, 1.5), (1, 5.0), (3, 15.0)]
     assert pt[0]["cfg"]["losses"][1]["stream"] == "anchor" and pt[0]["cfg"]["data"]["anchor"].endswith("c4_train.yaml")
     sft = stage_runs(manifest, "curve_sft")
     check_controlled(sft + pt)
@@ -128,6 +128,40 @@ def test_resume_relaunches_died_runs_a_bounded_number_of_times(manifest, tmp_pat
     monkeypatch.setattr(exp, "MIN_FREE_FILES", 0)
     (tmp_path / "HOLD").touch()
     assert "HOLD" in resume() and len(submitted) == n
+
+
+def test_paused_runs_wait_until_continued(manifest, tmp_path, monkeypatch, capsys):
+    exp = _script("experiment")
+    ckpts = tmp_path / "ckpts"
+    for attr, value in (("CHECKPOINTS", ckpts), ("RESULTS", tmp_path / "results"), ("ROOT", tmp_path),
+                        ("MIN_FREE_GB", 0), ("MIN_FREE_FILES", 0)):
+        monkeypatch.setattr(exp, attr, value)
+    submitted, queue = [], set()
+    monkeypatch.setattr(exp, "sbatch", lambda args: submitted.append(args[0]) or str(len(submitted)))
+    monkeypatch.setattr(exp, "queued", lambda: set(queue))
+    path = tmp_path / "m.yaml"
+    path.write_text(yaml.safe_dump(manifest))
+
+    def run(*argv):
+        monkeypatch.setattr("sys.argv", ["experiment.py", str(path), *argv])
+        exp.main()
+        return capsys.readouterr().out
+
+    run("submit", "curve_weight", "--only", "mse", "--pause-at", "3358")
+    names = [r["name"] for r in stage_runs(manifest, "curve_weight") if r["method"] == "mse"]
+    assert len(submitted) == 5 and all((ckpts / n / "PAUSE_AT").read_text() == "3358\n" for n in names)
+    paused, died = names[:2]
+    (ckpts / paused / "checkpoints" / "step_0003358").mkdir(parents=True)
+    (ckpts / died / "checkpoints" / "step_0001000").mkdir(parents=True)     # died before its pause step
+    assert exp.status(paused, set()).startswith("paused 3358")
+    run("resume")
+    assert submitted[5:] == [f"--job-name=train-{n}" for n in names if n != paused]   # not the paused one
+    with pytest.raises(SystemExit, match="not paused"):
+        run("continue", died)
+    run("continue", paused, "--pause-at", "6717")
+    assert submitted[-2:] == [f"--job-name=train-{paused}", "slurm/keeper.sbatch"]   # + a keeper if none queued
+    assert (ckpts / paused / "PAUSE_AT").read_text() == "6717\n"
+    assert not exp.status(paused, set()).startswith("paused")    # its checkpoint is short of the new step
 
 
 def test_implausible_calibration_is_rejected(manifest, tmp_path):
@@ -218,3 +252,28 @@ def test_curve_frontier_matched_level_and_final_choice():
     # learning >= 49.1: SFT's best retention is s3 (s2 learns 49.0); CKA's is k3 (k2 learns 48.8)
     assert "`selected.lr.sft: 3e-05`" in text and "`selected.c.cka: 0.03`" in text
     assert "| cka_pt (extra) | 3e-05 | 0.30 |" in text and "selected.c.cka_pt" not in text
+
+
+def test_extra_evaluations_start_at_a_step_and_kept_snapshots_survive_prune(tmp_path, monkeypatch, capsys):
+    exp = _script("experiment")
+    m = {"common": {"auto_eval": {"jobs": ["--group retention"], "jobs_from_step": {3358: ["--group learning"]}}}}
+    assert exp.eval_jobs(m, final=False, step=2939) == [["--group", "retention"]]
+    assert exp.eval_jobs(m, final=False, step=3358) == [["--group", "retention"], ["--group", "learning"]]
+    assert exp.eval_jobs(m, final=True) == [["--group", "retention"], ["--group", "learning"]]
+    # The repetition experiment keeps its midpoint weights (configs/experiments/dip.yaml: keep_snapshots).
+    ckpts = tmp_path / "ckpts"
+    for step in (2939, 3358):
+        d = ckpts / "dip-sft_rep-lr3e-05-s0" / "snapshots" / f"step_{step:07d}"
+        d.mkdir(parents=True)
+        (d / "config.json").write_text("{}")
+        (d / "model.safetensors").write_text("")
+    monkeypatch.setattr(exp, "CHECKPOINTS", ckpts)
+    monkeypatch.setattr(exp, "checkpoint_dir",
+                        lambda model: ckpts / model.split("@")[0] / "snapshots" / f"step_{int(model.split('@')[1]):07d}")
+    monkeypatch.setattr(exp, "queued", lambda: set())
+    monkeypatch.setattr(exp, "eval_done", lambda model, args: True)
+    monkeypatch.setattr("sys.argv", ["experiment.py", "configs/experiments/dip.yaml", "prune", "--dry-run"])
+    exp.main()
+    out = capsys.readouterr().out
+    assert "would delete weights of dip-sft_rep-lr3e-05-s0@2939" in out
+    assert "@3358" not in out

@@ -110,6 +110,9 @@ python scripts/smoke_test.py       # CPU: loads student + frozen teacher, checks
 Everything lives inside the repo (`.venv/`, `.uv-python/`, `.hf_cache/`)
 because `$HOME` inside the cluster's Claude/Apptainer container is ephemeral.
 
+To set up a copy on another login or cluster and run what remains (the repetition
+experiment, stage IV), see `docs/RUNBOOK.md`.
+
 
 ## Benchmarks (OLMES, the OLMo 2 paper's protocol)
 
