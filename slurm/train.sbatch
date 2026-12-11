@@ -8,12 +8,15 @@
 # and exits with code 75, and this script resubmits the same command.
 # Prepare the dataset first (scripts/prepare_data.py): jobs run offline.
 #SBATCH --job-name=train
-#SBATCH --partition=gpu_h200
-#SBATCH --gpus=h200:1           # one GPU type for every method: kernels differ across hardware
-#SBATCH --cpus-per-task=6       # gpu_h200 allows at most 6 CPUs per GPU (2026-11)
+#SBATCH --partition=gpu         # Misha settings (2026-12-09); on Bouchet: gpu_h200, --gpus=h200:1, --time=13:00:00
+#SBATCH --qos=qos_nmi           # Misha only: the lab's priority tier (not preempted; 12 GPUs per user and 18 per
+                                # lab at once); delete this line on Bouchet
+#SBATCH --gpus=h100:1           # one GPU type for every run launched here (H100 and H200 are the same chip; the
+                                # H100 pool is 56 against 16, and the priority QOS needs a typed request)
+#SBATCH --cpus-per-task=6
 #SBATCH --mem=96G
-#SBATCH --time=13:00:00         # 2026-12-09: was 24 h; shorter chunks backfill into the H200 queue (PI jobs outrank
-                                # the course account by 2x), and an SFT epoch takes ~10.5 h; longer runs chain
+#SBATCH --time=2-00:00:00       # the partition's limit: a 32 h run is one job and waits in the queue once;
+                                # anything longer still checkpoints and chains
 #SBATCH --signal=B:USR1@900
 #SBATCH --output=logs/%x-%j.out
 

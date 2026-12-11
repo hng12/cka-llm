@@ -7,7 +7,7 @@
 #   sbatch slurm/run_olmes.sbatch base --group mc --full
 # Finished suites are skipped, so resubmitting the same command resumes a run.
 #SBATCH --job-name=olmes
-#SBATCH --partition=gpu_h100
+#SBATCH --partition=gpu   # Misha (2026-12-09); on Bouchet: gpu_h100
 #SBATCH --gpus=h100:1   # one GPU type for every model: kernels differ across hardware
 #SBATCH --cpus-per-task=8
 #SBATCH --mem=64G
