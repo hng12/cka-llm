@@ -40,7 +40,8 @@ from ckallm.training.trainer import PAUSE_FILE
 # Seconds per optimizer step on one H200 (batch 128, max length 4096, eval included),
 # measured on the 2026-11-15 pilot (100k subset; checkpoints/lam-*/metrics.jsonl).
 S_PER_STEP = {"sft": 5.9, "mse": 7.3, "cka_mid": 7.35, "cka": 8.0, "cka_ema": 8.4,
-              "cka_pt": 8.5, "replay": 7.9, "kl_pt": 8.6, "sft_new": 5.9, "sft_rep": 5.9}
+              "cka_pt": 8.5, "replay": 7.9, "kl_pt": 8.6, "sft_new": 5.9, "sft_rep": 5.9,
+              "cka_dynamic": 8.0}   # cka_dynamic: the same computation as cka, another weight
 # cka_pt, replay, kl_pt: 30-step smoke runs (7.6, 7.0 and 7.7 s/step; 2026-12-04 and 12-06) + evaluation
 EVAL_H100_HOURS = {"retention": 0.9, "learning": 0.5}   # per exported model, every instance
 MAX_EVAL_ATTEMPTS = 3   # automatic evaluation attempts per (model, arguments), the auto-eval included

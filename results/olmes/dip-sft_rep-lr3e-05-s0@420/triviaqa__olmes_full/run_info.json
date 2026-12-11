@@ -1,0 +1,38 @@
+{
+ "model": "dip-sft_rep-lr3e-05-s0@420",
+ "registry_entry": {
+  "path": "checkpoints/dip-sft_rep-lr3e-05-s0/snapshots/step_0000420",
+  "role": "ours"
+ },
+ "suite": "triviaqa::olmes",
+ "limit": null,
+ "seed": null,
+ "full": true,
+ "returncode": 0,
+ "command": [
+  "/tmp/wn94/venv-olmes-1796859699-8301701120/bin/python",
+  "-m",
+  "oe_eval.launch",
+  "--model",
+  "/gpfs/radev/pi/ying_rex/wn94/cka-llm/checkpoints/dip-sft_rep-lr3e-05-s0/snapshots/step_0000420",
+  "--model-args",
+  "{\"max_length\": 4096}",
+  "--task",
+  "triviaqa::olmes",
+  "--output-dir",
+  "/gpfs/radev/pi/ying_rex/wn94/cka-llm/results/olmes/dip-sft_rep-lr3e-05-s0@420/triviaqa__olmes_full",
+  "--batch-size",
+  "8",
+  "--gpus",
+  "1",
+  "--limit",
+  "1000000000"
+ ],
+ "olmes_commit": "5a51f502d463b8cdc4a2dcad7d7096c41ff1197e",
+ "code_commit": "1949457a499ae6761339461fe4a150a47b551613",
+ "host": "r817u35n05.misha.ycrc.yale.edu",
+ "gpu": "NVIDIA H100 80GB HBM3",
+ "slurm_job_id": "4176714",
+ "start": "2026-12-09T23:09:57",
+ "end": "2026-12-09T23:16:16"
+}

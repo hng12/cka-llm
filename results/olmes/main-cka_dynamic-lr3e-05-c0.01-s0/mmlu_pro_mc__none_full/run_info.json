@@ -1,0 +1,38 @@
+{
+ "model": "main-cka_dynamic-lr3e-05-c0.01-s0",
+ "registry_entry": {
+  "path": "checkpoints/main-cka_dynamic-lr3e-05-c0.01-s0/final",
+  "role": "ours"
+ },
+ "suite": "mmlu_pro:mc::none",
+ "limit": null,
+ "seed": null,
+ "full": true,
+ "returncode": 0,
+ "command": [
+  "/tmp/wn94/venv-olmes-1796859699-8301701120/bin/python",
+  "-m",
+  "oe_eval.launch",
+  "--model",
+  "/gpfs/radev/pi/ying_rex/wn94/cka-llm/checkpoints/main-cka_dynamic-lr3e-05-c0.01-s0/final",
+  "--model-args",
+  "{\"max_length\": 4096}",
+  "--task",
+  "mmlu_pro:mc::none",
+  "--output-dir",
+  "/gpfs/radev/pi/ying_rex/wn94/cka-llm/results/olmes/main-cka_dynamic-lr3e-05-c0.01-s0/mmlu_pro_mc__none_full",
+  "--batch-size",
+  "8",
+  "--gpus",
+  "1",
+  "--limit",
+  "1000000000"
+ ],
+ "olmes_commit": "5a51f502d463b8cdc4a2dcad7d7096c41ff1197e",
+ "code_commit": "1949457a499ae6761339461fe4a150a47b551613",
+ "host": "r4507u05n01.misha.ycrc.yale.edu",
+ "gpu": "NVIDIA H100 80GB HBM3",
+ "slurm_job_id": "4198033",
+ "start": "2026-12-11T16:40:38",
+ "end": "2026-12-11T16:57:15"
+}

@@ -170,3 +170,87 @@ rsync -a checkpoints/<run>/metrics.jsonl ORIGINAL/checkpoints/<run>/
 Then in the original checkout `python scripts/report.py configs/experiments/cka_main.yaml` and
 commit. Final-model weights (`checkpoints/<run>/final/`, ~2.4 GB each) are only needed for further
 experiments, not for the report.
+
+## 4. The Misha checkout (state on 2026-12-09)
+
+A second checkout lives on Misha at `/gpfs/radev/pi/ying_rex/wn94/cka-llm` (account `ying_rex`).
+It was set up from a bare clone with section 1; the tokenised data has the same fingerprints and
+row counts as on Bouchet (`tulu3_sft-ca0f30a15373`, 859,812 rows; half 429,829; C4 validation
+1,981 documents), the OLMES task data has the same dataset commits and instance counts as
+`data/eval/olmes_manifest*.json`, and the test suite passes (95 tests).
+
+What differs from Bouchet, and what to watch for:
+
+- **No Bouchet run is here.** `checkpoints/` holds only runs trained on Misha, and the
+  per-instance predictions of the Bouchet runs are missing. So in this checkout never run
+  `slurm/keeper.sbatch`, `experiment.py configs/experiments/cka_main.yaml resume` (it would
+  relaunch every run in `results/experiments/main/submissions.jsonl` from step 0) or
+  `scripts/report.py configs/experiments/cka_main.yaml` (it would rewrite the main report from an
+  empty `checkpoints/`). `scripts/mc_dip.py` and `scripts/answer_style.py` would likewise rewrite
+  their CSVs with only the local runs: give them another `--out`.
+- **Keeper:** `sbatch slurm/keeper_misha.sbatch` (every half hour on `devel`): evaluations,
+  pruning, and `resume` for the repetition experiment only. Log: `logs/keeper-misha.log`.
+- **Slurm headers** of `slurm/train.sbatch` and `slurm/run_olmes.sbatch` are edited for Misha
+  (partition `gpu`, `--gpus=h100:1`, training limit 2 days, training on `--qos=qos_nmi`) and not
+  committed: on Bouchet keep the committed ones.
+- **Tiers.** Training jobs run on `qos_nmi`, a priority tier about 30 labs share: its jobs start
+  ahead of the default queue and are not preempted. It needs a typed GPU request
+  (`--gpus=h100:1`), one user may hold 12 GPUs on it and the whole lab account 18, so nine
+  training jobs are half of the lab's share. Both limits bind in practice: from the night of
+  2026-12-09 every H100 was busy, the default tier started almost no H100 job, and labmates'
+  jobs queued behind the lab's limit. Evaluation jobs are submitted to the default tier; the
+  keeper (`slurm/tier_evals.sh`) keeps a set number of them running on the priority tier (the
+  number in `logs/keeper-eval-slots`, 1 if the file is missing) and chains the next ones behind
+  those, final models first. To take a queued job off the tier:
+  `scontrol update jobid=<id> qos=normal`.
+- The login node kills processes above 1 GB of memory, so run
+  `scripts/experiment.py` and anything that imports torch through `srun -p devel --mem=8G`.
+  The `day` partition has a multi-day queue; `devel` (10 CPUs, 6 h) and `gpu_devel` (A40s, 6 h)
+  start at once.
+- **Runs launched here** (all on H100s):
+  the repetition experiment, `dip-sft_new-lr3e-05-s0` and `dip-sft_rep-lr3e-05-s0` (cancel
+  Bouchet jobs 36254161 and 36254162, which are the same two runs); and four new stages of
+  `cka_main.yaml`: `seeds_pt` (cka_pt c 3 at seeds 1 and 2), `seeds_kl` (kl_pt c 3 at seed 1),
+  `seeds_replay` (replay c 0.3 at seed 1) and `dynamic` (a new arm, `cka_dynamic`: all-layer CKA
+  whose weight is reset every step to hold the weighted CKA term at 0.003, 0.01 or 0.03 of the
+  running CE; seed 0). The seed-0 screen runs of 2b stay on Bouchet with their checkpoints.
+  `cka_dynamic`'s second step has a huge weight and loss (the CKA term is exactly 0 at step 1,
+  so the first ratio divides by ~0); the gradient is clipped, so it costs that one step.
+- **Stage IV** (resumed 2026-12-10 at the user's request). `selected:` in the manifest holds the
+  rule's choices as `results/experiments/main/report.md` lists them: SFT at lr 2e-5; CKA,
+  CKA-mid and MSE at lr 3e-5, c 0.03. Seed 0 of each is its stage III curve run on Bouchet, so
+  only seeds 1 and 2 are trained, here: `submit final --seeds 1 2` (eight runs). No GPU was
+  free, so each was queued behind one of the nine runs above (`afterany` on that run's job,
+  `logs/scratch/chain_stage4.sh`) and starts on the GPU it gives up: CKA and SFT seed 1 behind
+  the two repetition runs, the other six behind the main-experiment runs. Cancelling a run
+  starts the one chained behind it. The stage IV runs' snapshot evaluations are the last in the
+  evaluation order: the result is their final models.
+- **Preemption.** Default-QOS jobs on Misha's `gpu` partition are preempted by the PI tiers,
+  youngest job first: in the four days to 2026-12-09, 22 of 885 default-QOS H100 jobs were
+  preempted, all but one in their first two hours. A preempted training job checkpoints and
+  resubmits itself (`slurm/train.sbatch`; seen working on job 4175528, which lost 8 minutes); a
+  preempted evaluation job is submitted again by the keeper, up to three times.
+- **When runs finish** (on a compute node, e.g. `srun -p devel -c 4 --mem=16G -t 30 bash -c
+  'source env.sh && ...'`):
+
+      python scripts/mc_dip.py --runs dip-sft_new-lr3e-05-s0 dip-sft_rep-lr3e-05-s0 \
+          --out results/experiments/dip/mc_dip.csv --workers 4
+      python scripts/dip_report.py        # results/experiments/dip/report.md, runs.csv, plots/dip.png
+      python scripts/addendum_report.py   # results/experiments/main/addendum.md, addendum.csv,
+                                          # plots/addendum.png: cka_pt over seeds, its controls,
+                                          # dynamic vs fixed CKA (--export 25% for an earlier export),
+                                          # and stage IV (each arm against SFT, paired by seed)
+
+  Both reports can be run at any time: they show whatever is scored so far, read the Bouchet
+  runs from the committed files, and write only their own outputs.
+- **Evaluation check across clusters.** `checkpoints/base-chat` was exported here and scored on a
+  Misha H100 into `logs/olmes-check/` (jobs 4175738 and 4175739). Result (2026-12-10): all ten
+  tasks of the three groups, 93 scores with the subtasks, equal the committed Bouchet scores in
+  `results/olmes/base-chat/` to the last digit, and so do the per-instance statistics of
+  `scripts/mc_dip.py` (letter-prior-removed accuracy, HellaSwag PMI). Scores from the two
+  clusters can be compared directly. `mc_dip.py` reads the base model's predictions from
+  `logs/olmes-check/` where `results/olmes/` has only the committed metrics.
+- Bring results back with section 3, and take the manifest's new arm, four stages and filled-in
+  `selected:` (`configs/experiments/cka_main.yaml`), `scripts/report.py` (its colour and marker
+  for `cka_dynamic`) and `scripts/experiment.py` (its speed entry) with them, or `report.py` on
+  Bouchet will not list the runs or stage IV.
