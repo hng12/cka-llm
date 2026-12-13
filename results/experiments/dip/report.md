@@ -1,6 +1,6 @@
 # The mid-run dip and recovery, and the repetition experiment
 
-Generated 2026-12-11T01:42 by `scripts/dip_report.py`. Scores are OLMES primary scores on every instance, in points; CE is cross-entropy in nats per token. Plot: `plots/dip.png`.
+Generated 2026-12-12T20:31 by `scripts/dip_report.py`. Scores are OLMES primary scores on every instance, in points; CE is cross-entropy in nats per token. Plot: `plots/dip.png`.
 
 ## 1. The observation (main experiment)
 
@@ -101,7 +101,7 @@ Evaluated so far: 16 exports of the new-data arm, 17 of the repeating arm (of 16
 | 5,037-5,038 | 7.77e-06 | 65.9 | 68.5 | +2.6 [+2.2, +3.1] |
 | 5,457-5,458 | 5.83e-06 | 66.2 | 68.7 | +2.5 [+2.1, +2.9] |
 | 5,876-5,877 | 3.90e-06 | 66.1 | 68.7 | +2.6 [+2.2, +3.0] |
-| 6,296-6,297 | 1.97e-06 | - | 68.5 | - |
+| 6,296-6,297 | 1.97e-06 | 66.2 | 68.5 | +2.4 [+1.9, +2.8] |
 | 6,716 | 3.22e-08 | - | 68.6 | - |
 | 6,717 | 0.00e+00 | 66.1 | 68.6 | +2.5 [+2.0, +2.9] |
 
@@ -123,7 +123,7 @@ Evaluated so far: 16 exports of the new-data arm, 17 of the repeating arm (of 16
 | 5,038 | 65.9 | 49.3 | 42.4 | 18.2 | 50.2 | 44.0 | 46.7 | 45.3 | 0.902 | 2.890 | 0.968 |
 | 5,458 | 66.2 | 49.0 | 42.4 | 18.3 | 50.7 | 44.0 | 45.6 | 46.2 | 0.896 | 2.889 | 0.968 |
 | 5,877 | 66.1 | 49.7 | 43.0 | 18.4 | 50.7 | 44.3 | 49.4 | 48.8 | 0.892 | 2.886 | 0.967 |
-| 6,297 | - | - | - | - | 50.8 | - | - | - | 0.888 | 2.884 | 0.967 |
+| 6,297 | 66.2 | 50.1 | 43.0 | 18.5 | 50.8 | 44.4 | 50.4 | 46.6 | 0.888 | 2.884 | 0.967 |
 | 6,717 | 66.1 | 49.9 | 42.9 | 18.3 | 50.7 | 44.3 | 51.3 | 45.8 | 0.887 | 2.883 | 0.967 |
 
 **Repeating from the midpoint** (`dip-sft_rep-lr3e-05-s0`).
