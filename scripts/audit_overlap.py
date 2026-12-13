@@ -66,7 +66,6 @@ def window_hashes(ids, n: int = N):
 def scan(data_dir: Path) -> None:
     import datasets
     import numpy as np
-    from transformers import AutoTokenizer
 
     sys.path.insert(0, str(ROOT / "src"))
     from ckallm.models import load_tokenizer_from_spec

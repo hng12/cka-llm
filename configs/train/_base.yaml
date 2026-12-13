@@ -12,7 +12,7 @@
 #   max_seq_length 4096, effective batch 2 per GPU x 8 GPUs x 8 accumulation = 128,
 #   AdamW (torch defaults: betas 0.9/0.999, eps 1e-8), gradient clipping 1.0,
 #   bf16, BOS added, tulu chat template, loss on assistant tokens.
-# Deliberate differences (README, "Training recipe"): 2,000 conversations held
+# Deliberate differences (results/experiments/main/PROCEDURE.md, section 2): 2,000 conversations held
 # out for validation; one GPU with 8 x 16-sequence micro-batches instead of 64 x 2;
 # the loss averages over all labelled tokens of the 128-sequence step (open-instruct's
 # default "mean" averages within each 2-sequence micro-batch, then over micro-batches).

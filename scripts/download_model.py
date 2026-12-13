@@ -16,7 +16,7 @@ REGISTRY = Path(__file__).resolve().parents[1] / "configs" / "models" / "registr
 def main():
     registry = yaml.safe_load(REGISTRY.read_text())
     p = argparse.ArgumentParser()
-    p.add_argument("names", nargs="*", help=f"registry entries (default: all with a repo)")
+    p.add_argument("names", nargs="*", help="registry entries (default: all with a repo)")
     names = p.parse_args().names or [n for n, m in registry.items() if "repo" in m]
     for name in names:
         m = registry[name]

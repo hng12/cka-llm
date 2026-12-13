@@ -34,7 +34,7 @@ import matplotlib.pyplot as plt  # noqa: E402
 from ckallm.analysis import at_step, bootstrap, composite, eval_rows, instances, seed_stats, task_score  # noqa: E402
 from ckallm.experiments import all_runs  # noqa: E402
 from ckallm.losses.base import resolve_layers  # noqa: E402
-from ckallm.paths import CHECKPOINTS, RESULTS, ROOT  # noqa: E402
+from ckallm.paths import CHECKPOINTS, ROOT  # noqa: E402
 
 # Tuning sets (choosing lr and lambda): every instance. OLMo 2 development benchmarks for
 # retention, Tulu 3 development tasks for learning.
@@ -286,7 +286,7 @@ def curve_section(spec, runs, final):
              "other run of the same arm has both more learning and more retention. One arm beats another "
              "when its frontier retains more at the same learning. Seed sd (stage I): learning ≤ 0.5, "
              "retention ≤ 0.2 points, so single-run differences below ~0.5 point are noise.", "",
-             f"Runs with results: " + ", ".join(f"{m} {len(pts[m])}/{planned[m]}" for m in arms)
+             "Runs with results: " + ", ".join(f"{m} {len(pts[m])}/{planned[m]}" for m in arms)
              + ("" if complete else " (incomplete: everything below is provisional)"), "",
              "| arm | lr | c | λ | learning | retention | held-out ret. | frontier |", "|---|---|---|---|---|---|---|---|"]
     extra = {}

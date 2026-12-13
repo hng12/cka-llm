@@ -27,7 +27,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))  # ckallm isn't installed in the OLMES env
 
-from ckallm.benchmarks.olmes import (OLMES_CONFIG, OLMES_RESULTS, REGISTRY,  # noqa: E402
+from ckallm.benchmarks.olmes import (OLMES_CONFIG, OLMES_RESULTS,  # noqa: E402
                                      launch_args, load_yaml, model_entry, suite_dir)
 
 

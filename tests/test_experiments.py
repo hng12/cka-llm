@@ -59,6 +59,7 @@ def test_anchor_stream_is_part_of_the_method_but_the_sft_data_stays_controlled(m
 
 
 def test_final_stage_needs_per_arm_selections(manifest):
+    manifest["selected"] = {}    # no choices yet (the committed manifest holds the ones made after stage III)
     with pytest.raises(SystemExit, match=r"selected.lr \(sft, cka, cka_mid, mse\)"):
         stage_runs(manifest, "final")
     manifest["selected"]["lr"] = {"sft": 2e-5, "cka": 3e-5, "cka_mid": 3e-5, "mse": 1.5e-5}

@@ -17,7 +17,6 @@ import torch
 
 from ckallm.config import load_config
 from ckallm.losses import LOSSES, build_losses, linear_cka, masked_linear_cka
-from ckallm.losses.base import token_mask
 from ckallm.paths import ROOT
 from ckallm.training import Trainer
 from ckallm.training.gradients import GradAccumulator, subset_params

@@ -1,6 +1,5 @@
 """Run names describe each setup; wandb logging works end to end (offline mode)."""
 
-import json
 
 import pytest
 

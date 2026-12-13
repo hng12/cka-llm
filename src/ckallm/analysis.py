@@ -9,9 +9,9 @@ is the mean of its instances' primary metric (x 100); a suite (MMLU) is the
 macro average of its subtasks, as in OLMES.
 
 Uncertainty. bootstrap() resamples instances (within each subtask) to give an
-evaluation-sampling interval for one model; paired_bootstrap() resamples the
-same instances for two models (their difference). seed_stats() summarises
-training variability: per-seed values, mean and sample sd (N - 1).
+evaluation-sampling interval for one model or, given a second model (`other`),
+for their difference on the same instances. seed_stats() summarises training
+variability: per-seed values, mean and sample sd (N - 1).
 """
 
 import hashlib
@@ -161,24 +161,6 @@ def seed_stats(values: list[float | None]) -> dict:
 def training_log(run_dir: Path) -> list[dict]:
     path = run_dir / "metrics.jsonl"
     return [json.loads(line) for line in path.read_text().splitlines()] if path.exists() else []
-
-
-def grad_rows(run_dir: Path) -> list[dict]:
-    """Per-loss gradient-norm diagnostics. Jobs started before 2026-11-17 01:00 logged
-    grad/cos_* even when the anchor gradient was ~0, where the norm-based estimate is noise:
-    those values (|cos| > 1, or weighted anchor gradient < 1e-3 of CE's) are dropped."""
-    out = []
-    for row in training_log(run_dir):
-        if not any(k.startswith("grad/") for k in row):
-            continue
-        row = dict(row)
-        for k in [k for k in row if k.startswith("grad/cos_ce_")]:
-            name = k[len("grad/cos_ce_"):]
-            weighted = row.get(f"grad_weighted/{name}") or 0.0
-            if abs(row[k]) > 1 or weighted < 1e-3 * (row.get("grad/ce") or 0.0):
-                row[k] = None
-        out.append(row)
-    return out
 
 
 def eval_rows(run_dir: Path) -> list[dict]:

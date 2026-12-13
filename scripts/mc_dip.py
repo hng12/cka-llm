@@ -21,7 +21,6 @@ evaluated: without any it writes nothing.
 import argparse
 import csv
 import json
-import math
 from collections import Counter, defaultdict
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path

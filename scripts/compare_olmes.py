@@ -149,7 +149,7 @@ def main():
         row = paper_row(scores[m], columns)
         rows.append([m] + [fmt(row[c]) for c in cols])
         if base and m != "base" and row["Avg"] is not None and base["Avg"]:
-            rows.append([f"&nbsp;&nbsp;Δ vs base"] + [fmt(None if row[c] is None or base[c] is None
+            rows.append(["&nbsp;&nbsp;Δ vs base"] + [fmt(None if row[c] is None or base[c] is None
                                                          else row[c] - base[c], signed=True) for c in cols])
     out += [table(["model"] + cols, rows), ""]
 
