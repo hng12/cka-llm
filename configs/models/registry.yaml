@@ -54,10 +54,7 @@ instruct:
   reported_instruct: instruct
   note: RLVR1 + GRPO (RLVR) on RLVR-MATH; the released final model
 
-# --- our post-training runs (added as they are trained) -----------------------
-# sft_seed0:     {path: checkpoints/sft_seed0/final, role: baseline}
-# kl_seed0:      {path: checkpoints/kl_seed0/final, role: baseline}
-# mse_seed0:     {path: checkpoints/mse_seed0/final, role: baseline}
-# lora_seed0:    {repo: allenai/OLMo-2-0425-1B, revision: f83cd641d4f00954eb25c781e0ac360debb3239e,
-#                 peft: checkpoints/lora_seed0/final, role: baseline}
-# cka_seed0:     {path: checkpoints/cka_seed0/final, role: ours}
+# --- our post-training runs ----------------------------------------------------
+# Not listed here: scripts/run_olmes.py also takes a training run by name ("<run>" for
+# checkpoints/<run>/final, "<run>@<step>" for the snapshot at that step) and writes its
+# scores to results/olmes/<run>[@<step>]/.

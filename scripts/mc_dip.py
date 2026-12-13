@@ -36,7 +36,7 @@ RUNS = ["main-sft-lr3e-05-s0", "main-sft-lr3e-05-s1", "main-sft-lr3e-05-s2", "ma
         "main-cka-lr3e-05-c0.3-s0", "main-mse-lr3e-05-c0.3-s0"]
 
 
-CHECK = ROOT / "logs/olmes-check"   # a checkout's own scoring of the base model (docs/RUNBOOK.md, section 4)
+CHECK = ROOT / "logs/olmes-check"   # a checkout's own scoring of the base model (docs/RUNNING.md, "Scores across machines")
 
 
 def prediction_files(root: Path, model: str, task: str) -> list[Path]:

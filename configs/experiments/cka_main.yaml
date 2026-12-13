@@ -65,7 +65,7 @@ common:                       # --set overrides for every run
   auto_eval:                                # one H100 job per snapshot and final model, 3 suites at a time
     jobs: ["--group retention --group learning --full --parallel 3"]
 
-# Runs sharing one H200 (scripts/train_pack.py). The 2026-11-17 profile (results/packing.json)
+# Runs sharing one H200 (scripts/train_pack.py). The 2026-11-17 profile (30 steps, real configs)
 # measured 1.21x for two CKA runs, but in production (stages I-II, every run paired) a CKA pair
 # took 15.9-17 s/step per run against 7.5-8.5 s/step for a CKA run alone, i.e. no gain, and paired
 # CKA runs ran out of their half of the GPU (66.4 GiB) right after the epoch boundary (step ~6721:
@@ -114,7 +114,7 @@ stages:
   replay_screen: {methods: [replay, kl_pt], lr: [3.0e-5], c: [0.3, 1, 3], seeds: [0]}
   # More seeds for cka_pt's best run, and one seed of its two controls on the same C4 stream (added
   # 2026-12-09; trained on Misha H100s because the course account's jobs stopped starting on
-  # Bouchet, docs/RUNBOOK.md). Not stage IV: `selected` stays empty, and these runs are outside
+  # Bouchet). Not stage IV: `selected` stays empty, and these runs are outside
   # every curve, L* and choice. cka_pt c 3 at seeds 1-2 pairs with stage I's SFT seeds at the same
   # lr. kl_pt c 3 and replay c 0.3 (the screen's best two at 25%) are trained from scratch at
   # seed 1, where they pair with cka_pt and SFT: their seed-0 runs are paused at step 3,358 on
@@ -136,7 +136,7 @@ stages:
   # every arm retains 0.3-0.5 less); stage IV waits until an arm does. cka_pt is being tested.
   # Resumed 2026-12-10 at the user's request, to run the pre-registered comparison as planned
   # whatever its outcome. Seed 0 of each selected setting is its curve run (Bouchet, H200);
-  # seeds 1-2 are trained on Misha H100s: `submit final --seeds 1 2` (docs/RUNBOOK.md).
+  # seeds 1-2 are trained on Misha H100s: `submit final --seeds 1 2`.
   final: {methods: [sft, cka, cka_mid, mse], seeds: [0, 1, 2], needs: [lr, c]}
 
 # --- Evaluation and selection ------------------------------------------------------

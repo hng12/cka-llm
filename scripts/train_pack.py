@@ -7,8 +7,10 @@ A pack file is {"runs": [{"name": <run_name>, "args": [<config>, "--set", ...]},
 process with its own log (logs/train-<run>-<job>.out), a share of the GPU's
 memory (CKALLM_GPU_MEMORY_FRACTION = 0.95 / runs) and of the CPUs. A single
 1B-parameter run leaves most of an H200 idle (~18% of peak bf16 throughput);
-packed runs fill it (measured gain: results/packing.json). Packing changes
-no training setting and no numerics.
+packed runs share it. Packing changes no training setting and no numerics. A
+30-step profile measured 1.21x the throughput for two CKA runs, but full runs
+showed no gain (`packing:` in configs/experiments/cka_main.yaml), so the main
+experiment gives every run its own GPU since 2026-11-18.
 
 SIGUSR1/SIGTERM (Slurm's time-limit warning) are forwarded to every run, which
 checkpoints after its current step and exits with 75. The pack then exits 75
