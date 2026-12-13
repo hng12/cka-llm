@@ -1,5 +1,10 @@
 # Benchmark results: OLMo 2 1B (progress report, 2026-10-25)
 
+> Our reproduction of Ai2's published OLMo 2 1B numbers with the evaluation setup used in
+> this project, written on 2026-10-25, before any of our own training runs (so section 5,
+> "What is left", describes that date). The experiments that followed are summarised in
+> [RESULTS.md](RESULTS.md).
+
 **Legend.** **Reported** = a number published by Ai2: the OLMo 2 paper
 ([arXiv:2501.00656v3](https://arxiv.org/abs/2501.00656v3), Tables 9, 22, 23)
 or, for the SFT and DPO rows of the post-trained table, Ai2's model cards.

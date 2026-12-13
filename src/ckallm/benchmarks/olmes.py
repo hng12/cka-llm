@@ -93,7 +93,7 @@ def column_score(scores: dict, spec) -> float | None:
     return scores.get(spec["task"], {}).get("metrics", {}).get(spec["metric"])
 
 
-# Suites whose paper protocol scores a 1000-instance subsample (results/RESULTS.md
+# Suites whose paper protocol scores a 1000-instance subsample (docs/OLMO2_REPRODUCTION.md
 # section 4.1); every other suite already uses all instances.
 SUBSAMPLED = ("core_9mcqa__olmes", "olmo_2_generative__olmes")
 

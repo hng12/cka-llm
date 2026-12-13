@@ -9,7 +9,7 @@ groups:
   # The paper's post-trained ("instruct") evaluation, Appendix A.2 / Table 21:
   # chat template, CoT where listed. Only for models with a chat template.
   # AlpacaEval 2 (OpenAI judge) and Tulu 3 Safety (allenai/safety-eval) are not
-  # included; see results/RESULTS.md.
+  # included; see docs/OLMO2_REPRODUCTION.md.
   instruct: [bbh:cot-v1::tulu, drop::llama3, gsm8k::tulu, ifeval::tulu,
              minerva_math::tulu, mmlu:cot::summarize, popqa::tulu, truthfulqa::tulu]
   # Per-checkpoint evaluation of our post-training runs (pre-registered 2026-11-16,
@@ -46,7 +46,7 @@ model_args:
 batch_size: 8
 # Long chain-of-thought generation (instruct suite) at batch 8 would take ~13 h
 # per model; a 1.5B model's KV cache is small, and generations were identical
-# across batch sizes in our base-suite check (results/RESULTS.md §4.2).
+# across batch sizes in our base-suite check (docs/OLMO2_REPRODUCTION.md §4.2).
 group_batch_size:
   instruct: 16
   unseen: 4               # 2,048-token chain of thought: batch 16 OOMed an H100 (see below)

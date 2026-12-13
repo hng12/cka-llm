@@ -43,7 +43,7 @@ methods:                      # arm -> train config, where its weight lives
   replay: {config: configs/train/replay.yaml, weight_key: losses.1.weight, lambda_ref: 0.5652}
   kl_pt: {config: configs/train/kl_pt.yaml, weight_key: losses.1.weight, lambda_ref: 0.8949}
   # CKA (all layers, SFT batch) with a dynamically balanced weight (added 2026-12-09, stage
-  # `dynamic`; plan.tex: "fixed versus dynamically balanced weighting"): the weighted CKA term is
+  # `dynamic`; docs/proposal.tex: "fixed versus dynamically balanced weighting"): the weighted CKA term is
   # held at `weight` x the running CE (bias-corrected EMAs, beta 0.99) instead of at a fixed
   # lambda. lambda_ref is 1, so c is that ratio itself, not a multiple of a gradient-norm ratio.
   cka_dynamic: {config: configs/train/cka_dynamic.yaml, weight_key: losses.1.weight, lambda_ref: 1}

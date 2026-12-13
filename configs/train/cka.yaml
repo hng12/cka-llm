@@ -1,5 +1,5 @@
 # Our method: SFT + (1 - linear CKA) to the frozen base, averaged over layers
-# and examples (plan.tex: L = L_CE + lambda/|S| * sum_l (1 - CKA_l)).
+# and examples (docs/proposal.tex: L = L_CE + lambda/|S| * sum_l (1 - CKA_l)).
 inherit: _base.yaml
 teacher: {type: frozen}
 losses:

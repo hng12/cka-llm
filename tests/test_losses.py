@@ -1,4 +1,4 @@
-"""Loss math: CKA identities from plan.tex, chunked CE/KL, hidden-state losses, weighting."""
+"""Loss math: CKA identities from docs/proposal.tex, chunked CE/KL, hidden-state losses, weighting."""
 
 import types
 
@@ -12,7 +12,7 @@ from ckallm.losses.weighting import WEIGHTINGS
 
 
 def gram_cka(x, y):
-    """CKA written exactly as in plan.tex: centred Gram matrices, Frobenius cosine."""
+    """CKA written exactly as in docs/proposal.tex: centred Gram matrices, Frobenius cosine."""
     x, y = x - x.mean(0), y - y.mean(0)
     kx, ky = x @ x.T, y @ y.T
     return (kx * ky).sum() / (kx.norm() * ky.norm())

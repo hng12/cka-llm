@@ -1,5 +1,11 @@
 # CKA post-training experiment: procedure
 
+> **Note (2026-12-12).** This is the dated record of the procedure and is kept as written; only
+> the paths of files that have since moved are updated. Some files it mentions were removed when
+> the repository was tidied: the pilot sweep (its spec, runs and reports) and the packing
+> profiles (`results/packing.json`, `results/packing_mps.json`). They are in the history at
+> commit `a8b1c359`, e.g. `git show a8b1c359:results/packing.json`.
+
 Written 2026-11-17 alongside `configs/experiments/cka_main.yaml` (stages, selections and
 pre-registered rules), before any result of the main runs existed. Results go to
 `results/experiments/main/report.md` (`python scripts/report.py configs/experiments/cka_main.yaml`).

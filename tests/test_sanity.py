@@ -1,4 +1,5 @@
-"""The experimental plan's sanity checks (section 12), on a tiny random OLMo 2 (CPU, fp32),
+"""The experimental plan's ten sanity checks (listed in results/experiments/main/PROCEDURE.md,
+section 5), on a tiny random OLMo 2 (CPU, fp32),
 plus the trainer features the experiment relies on (snapshots, dev/test
 evaluation, gradient-norm diagnostics, automatic evaluation, time-limit exit).
 

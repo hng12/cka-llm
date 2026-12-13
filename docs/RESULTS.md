@@ -307,18 +307,6 @@ over instances).
 | `fig_dip` | plain SFT's scores along training (3 seeds); the repetition experiment | section 3 |
 | `fig_cka_pt` | `cka_pt` − SFT per task: three paired seeds at 50%, and the seed-0 final model | section 4 |
 
-## Fitting four pages
-
-Suggested main-text items; everything else can go to an appendix or be cited from the repository.
-
-- **Table 1:** retention and held-out retention at matched learning (section 1), with the stage IV
-  three-seed row once complete.
-- **Figure 1:** `learning_retention.png` (all arms' curves, `cka_pt` c 3 marked).
-- **Figure 2:** `dip.png` (drop then recovery, and the repetition experiment).
-- **Table 2:** `cka_dynamic` against fixed weights, learning and retention rows only (section 2).
-- **Table 3 (future work):** `cka_pt` against SFT, final model and three-seed mid-training rows (section 4).
-- Appendix: the full curve table, per-task rows, the noise floor, the controls on C4 text.
-
 ## Reproducing the tables
 
 ```bash
