@@ -28,3 +28,13 @@ results/**/*-requests.jsonl
 # train/eval overlap audit: benchmark texts (regenerable with scripts/audit_overlap.py dump)
 data/eval/overlap/
 results/**/olmes.log
+
+# launcher state (scripts/experiment.py): the runs this checkout submitted, retry counters and
+# multi-run GPU jobs. It describes one checkout's checkpoints/, so it is not shared: with another
+# checkout's record, `experiment.py resume` would relaunch that checkout's runs from step 0.
+results/experiments/*/submissions.jsonl
+results/experiments/*/eval_attempts.json
+results/experiments/*/resume_attempts.json
+results/experiments/*/packs/
+# pause switch for every run (see docs/RUNNING.md)
+/HOLD
