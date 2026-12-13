@@ -1,6 +1,6 @@
 # Results summary
 
-Gram Anchoring and CKA for LLM Post-Training (CPSC 4880). Numbers as of 2026-12-11, 17:00 EST.
+Gram Anchoring and CKA for LLM Post-Training (CPSC 4880). Final numbers, 2026-12-12: every run is trained and evaluated.
 Full tables: `results/experiments/main/report.md`, `results/experiments/main/addendum.md`,
 `results/experiments/dip/report.md`.
 
@@ -140,20 +140,39 @@ rate buys the same retention more cheaply.
 Figures: `results/experiments/main/plots/learning_retention.png`, `curves.png`, `lambda_sensitivity.png`,
 `lr_sensitivity.png`, `drift_layers.png`.
 
-### Stage IV: the pre-registered three-seed comparison (in progress)
+### Stage IV: the pre-registered three-seed comparison (complete)
 
 Each arm at the setting the pre-registered rule selects (SFT lr 2e-5; CKA, CKA-mid, MSE at lr 3e-5, c 0.03),
-seeds 0-2, paired by seed.
+seeds 0-2, paired by seed. All 12 runs trained and scored.
 
-| Final models | SFT | CKA | CKA-mid | MSE |
+| Final models (mean ± sd over 3 seeds) | SFT | CKA | CKA-mid | MSE |
 |---|---|---|---|---|
-| Seeds scored | 2 | 1 | 1 | 1 |
-| Learning | 50.6 ± 0.3 | 50.5 | 50.3 | 50.8 |
-| Retention | 45.5 ± 0.1 | 45.2 | 45.1 | 45.2 |
-| Held-out retention (seed 0) | 34.0 | 33.5 | 33.6 | 33.4 |
+| **Learning** | 50.7 ± 0.3 | 50.3 ± 0.2 | 50.2 ± 0.5 | 50.6 ± 0.2 |
+| GSM8K | 52.4 ± 1.2 | 52.1 ± 1.0 | 51.6 ± 0.4 | 53.0 ± 0.7 |
+| IFEval | 48.9 ± 0.9 | 48.5 ± 1.3 | 48.7 ± 1.1 | 48.2 ± 0.7 |
+| **Retention** | 45.5 ± 0.0 | 45.1 ± 0.0 | 45.0 ± 0.2 | 45.0 ± 0.2 |
+| MMLU | 43.9 ± 0.1 | 43.9 ± 0.0 | 43.9 ± 0.2 | 44.0 ± 0.3 |
+| ARC-C | 51.1 ± 0.1 | 51.0 ± 0.2 | 50.5 ± 0.4 | 50.2 ± 0.4 |
+| HellaSwag | 68.6 ± 0.1 | 68.1 ± 0.2 | 68.1 ± 0.1 | 68.0 ± 0.3 |
+| NQ | 18.4 ± 0.2 | 17.5 ± 0.2 | 17.3 ± 0.2 | 18.0 ± 0.4 |
+| **Held-out retention** | 34.2 ± 0.2 | 33.7 ± 0.3 | 33.7 ± 0.2 | 33.7 ± 0.3 |
+| TriviaQA | 50.3 ± 0.2 | 48.5 ± 0.3 | 48.5 ± 0.1 | 48.9 ± 0.2 |
+| AGIEval-En | 36.2 ± 0.5 | 36.3 ± 0.7 | 36.4 ± 0.5 | 36.0 ± 0.9 |
+| MMLU-Pro | 16.2 ± 0.1 | 16.3 ± 0.2 | 16.2 ± 0.2 | 16.3 ± 0.1 |
 
-The remaining seeds are training or being evaluated; the complete table will be section 4 of
-`results/experiments/main/addendum.md`. **TODO: replace this table when stage IV completes.**
+Anchored arm − SFT at the same seed: mean (seeds 0, 1, 2) [95% t interval over the seed pairs].
+
+| | Retention | Held-out retention | Learning |
+|---|---|---|---|
+| CKA − SFT | −0.4 (−0.4, −0.4, −0.4) [−0.4, −0.3] | −0.6 (−0.4, −0.8, −0.4) [−1.1, −0.0] | −0.4 (+0.1, −0.5, −0.7) [−1.5, +0.7] |
+| CKA-mid − SFT | −0.5 (−0.5, −0.4, −0.8) [−1.1, +0.0] | −0.5 (−0.4, −0.7, −0.5) [−1.0, −0.0] | −0.5 (−0.0, −0.2, −1.2) [−2.0, +1.0] |
+| MSE − SFT | −0.5 (−0.3, −0.4, −0.6) [−0.9, −0.0] | −0.5 (−0.6, −0.6, −0.4) [−0.8, −0.3] | −0.0 (+0.4, −0.3, −0.3) [−1.1, +1.0] |
+
+Reading: learning is matched (every interval includes zero). Every anchored arm retains less than SFT in
+every seed, by 0.3-0.8 points, on both the tuning and the held-out tasks; the intervals exclude zero for CKA
+and MSE on both measures. The loss is concentrated in fact recall (NQ −0.4 to −1.1, TriviaQA −1.4 to −1.8)
+and HellaSwag (−0.5). Anchoring to the base model's representations on the SFT batch does not reduce
+forgetting; it slightly increases it.
 
 ## 2. Dynamic CKA weighting does not help
 
@@ -169,7 +188,7 @@ The remaining seeds are training or being evaluated; the complete table will be 
 | ARC-C | 50.8 | 50.8 | 50.3 | 50.6 | 49.4 | 50.3 | 50.7 | 50.3 | 49.4 |
 | HellaSwag | 68.3 | 68.2 | 68.3 | 68.4 | 68.5 | 68.0 | 68.4 | 68.4 | 68.5 |
 | NQ | 17.7 | 17.7 | 18.2 | 18.2 | 18.6 | 18.9 | 17.9 | 18.4 | 18.4 |
-| **Held-out retention** | 33.4 | 33.5 | 33.5 | 33.9 | 34.1 | 34.4 | 33.3 | pending | pending |
+| **Held-out retention** | 33.4 | 33.5 | 33.5 | 33.9 | 34.1 | 34.4 | 33.3 | 33.8 | 34.2 |
 
 Retention is flat (45.0-45.3) across every weight, fixed or dynamic. Each dynamic run lands on the
 fixed-weight curve: its anchor-to-loss ratio after warm-up equals that of a fixed weight (0.003 ↔ c 0.03,
@@ -274,8 +293,8 @@ At 50% of training, three seeds paired with SFT (95% t interval over seed pairs)
 
 | | SFT | cka_pt | replay | kl_pt |
 |---|---|---|---|---|
-| Seed 1, 50%: learning | 46.5 | 48.0 | 46.2 | - |
-| Seed 1, 50%: retention | 42.9 | 44.6 | 44.3 | - |
+| Seed 1, 50%: learning | 46.5 | 48.0 | 46.2 | 47.5 |
+| Seed 1, 50%: retention | 42.9 | 44.6 | 44.3 | 45.3 |
 | Seed 1, 25%: learning | 44.0 | 45.1 | 45.3 | 45.5 |
 | Seed 1, 25%: retention | 43.5 | 44.9 | 44.2 | 45.0 |
 | Seed 0, 25%: learning | 43.3 | 43.3 | 43.8 | 45.3 |
@@ -292,7 +311,8 @@ over instances).
 - Open, and the proposed future work:
   - Final models at more seeds. Seeds 1 and 2 of `cka_pt` were stopped at about 55% of training.
   - `replay` and `kl_pt` trained to completion. Without them it is unresolved whether the gain comes from the
-    CKA anchor or simply from seeing pretraining text; `kl_pt` scores at or above `cka_pt` at 25%.
+    CKA anchor or simply from seeing pretraining text; `kl_pt` retains as much as or more than `cka_pt` at 25% and at 50%
+    (seed 1, 50%: `cka_pt` − `kl_pt` learning +0.6 [−1.3, +2.3], retention −0.7 [−1.1, −0.3]).
   - Whether the mid-training advantage survives to the end: plain SFT recovers most of its drop in epoch 2,
     so mid-training gaps overstate final ones.
 
