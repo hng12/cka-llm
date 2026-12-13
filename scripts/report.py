@@ -1,8 +1,7 @@
-"""Tables and plots for a staged experiment (or the pilot sweep), from the
-trainer logs and the per-instance OLMES results.
+"""Tables and plots for a staged experiment, from the trainer logs and the
+per-instance OLMES results.
 
     python scripts/report.py configs/experiments/cka_main.yaml    # -> results/experiments/main/
-    python scripts/report.py configs/sweeps/lambda.yaml            # the pilot -> results/experiments/lam/
 
 Writes report.md (stage tables), runs.csv (one row per exported model), and
 plots/: curves (each arm's learning-retention curve, stage III), drift_layers (per-layer
@@ -36,7 +35,6 @@ from ckallm.analysis import at_step, bootstrap, composite, eval_rows, instances,
 from ckallm.experiments import all_runs  # noqa: E402
 from ckallm.losses.base import resolve_layers  # noqa: E402
 from ckallm.paths import CHECKPOINTS, RESULTS, ROOT  # noqa: E402
-from ckallm.sweeps import expand  # noqa: E402
 
 # Tuning sets (choosing lr and lambda): every instance. OLMo 2 development benchmarks for
 # retention, Tulu 3 development tasks for learning.
@@ -58,15 +56,8 @@ MATCH_TOLERANCE = 0.5   # points of learning (~ the seed sd of learning, stage I
 
 def load_runs(spec_path: str) -> tuple[str, dict, list[dict]]:
     spec = yaml.safe_load((ROOT / spec_path).read_text())
-    if "stages" in spec:
-        runs = [{k: r[k] for k in ("name", "method", "lr", "c", "weight", "seed", "stages")}
-                for r in all_runs(spec).values()]
-        return spec["name"], spec, runs
-    runs = []   # pilot sweep: one stage, relative weights on the loss-value scale
-    for r in expand(spec, sorted(set(spec["seeds"]))):
-        runs.append({"name": r["name"], "method": r["method"], "lr": r["cfg"]["optim"]["lr"],
-                     "c": r["relative_weight"], "weight": r["cfg"]["losses"][-1].get("weight")
-                     if r["relative_weight"] is not None else None, "seed": r["seed"], "stages": ["pilot"]})
+    runs = [{k: r[k] for k in ("name", "method", "lr", "c", "weight", "seed", "stages")}
+            for r in all_runs(spec).values()]
     return spec["name"], spec, runs
 
 
@@ -116,7 +107,7 @@ def ms(stats, digits=1):
 
 def main():
     p = argparse.ArgumentParser()
-    p.add_argument("spec", help="experiment manifest (configs/experiments/*.yaml) or pilot sweep spec")
+    p.add_argument("spec", help="experiment manifest (configs/experiments/*.yaml)")
     p.add_argument("--out", help="default: results/experiments/<name>/")
     args = p.parse_args()
     name, spec, runs = load_runs(args.spec)
@@ -179,7 +170,7 @@ def main():
                      + f" | {fmt(m.get('sft_ce'), 3)} | {fmt(m.get('c4_ce'), 3)} | {fmt(m.get('drift'), 4)} |")
         return t
 
-    stages = list(spec.get("stages", {"pilot": {}}))
+    stages = list(spec["stages"])
     noise = {}
     for stage in stages:
         sel = [r for r in runs if stage in r["stages"]]
@@ -230,7 +221,7 @@ def main():
                              f"[{fmt(ci_r[0], 1, True) if ci_r else '-'}, {fmt(ci_r[1], 1, True) if ci_r else '-'}] |")
             lines.append("")
 
-    curve_lines, curves = curve_section(spec, runs, final) if "stages" in spec else ([], None)
+    curve_lines, curves = curve_section(spec, runs, final)
     lines += curve_lines
     drift_runs = [r for r in runs if r["seed"] == 0 and any(st in CURVE_STAGES + EXTRA_STAGES for st in r["stages"])
                   and (final.get(r["name"]) or {}).get("_layers")]
@@ -240,7 +231,7 @@ def main():
     (out / "report.md").write_text("\n".join(lines) + "\n")
 
     plot_all(out / "plots", runs, final, traj, base, noise)
-    if curves is not None and any(curves[0].values()):
+    if any(curves[0].values()):
         plot_curves(out / "plots", curves, final, base)
     if drift_runs:
         plot_drift(out / "plots", drift_runs, final)
@@ -540,7 +531,7 @@ def plot_all(out, runs, final, traj, base, noise):
 
     # lambda sensitivity: per arm, dev learning and retention against c, SFT as a band
     grid = [r for r in runs if "curve_weight" in r["stages"]]
-    grid_lr = grid[0]["lr"] if grid else None      # the weight grid's learning rate (None: the pilot)
+    grid_lr = grid[0]["lr"] if grid else None      # the weight grid's learning rate (None: no weight grid)
 
     def at_grid_lr(r):
         return grid_lr is None or math.isclose(r["lr"], grid_lr)

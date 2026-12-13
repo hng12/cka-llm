@@ -12,9 +12,9 @@ checkpoint directories. Reports, on the data's validation split:
     from the non-CE losses of the given train configs;
   * per-layer linear CKA between the two (the trainer's drift diagnostic).
 
-Two uses: putting regularisers on a common scale (the weight at which a given
-drift costs as much as the cross-entropy it buys; see configs/sweeps/), and
-measuring how far a trained model has moved from its starting point.
+Use: measuring how far a trained model has moved from its starting point, and
+what that drift costs under each regulariser (results/calibration/sft_vs_base.json:
+Ai2's released SFT model against the base).
 """
 
 import argparse
