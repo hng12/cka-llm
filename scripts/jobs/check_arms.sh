@@ -3,7 +3,7 @@
 # (CKA-mid, MSE): each arm's exact manifest run (full mixture, real weights, its calibrated
 # weight at c = 0.3, lr 3e-5), cut to 30 steps with no logging, snapshots or OLMES jobs.
 # Checks: the anchor is 0 at step 0, losses and gradients finite, diagnostics recorded, memory
-# and speed. Writes results/arm_check.json and deletes the check runs.
+# and speed. Writes results/checks/arm_check.json and deletes the check runs.
 #   sbatch -p gpu_devel --time=2:00:00 --job-name=check-arms slurm/gpu.sbatch bash scripts/jobs/check_arms.sh
 set -eo pipefail
 M=configs/experiments/cka_main.yaml
@@ -38,7 +38,7 @@ for arm in ("cka_mid", "mse"):
         "all_finite": all(math.isfinite(v) for v in numbers),
         "anchor_zero_at_step0": abs(evals[0].get(f"val/train/{anchor}", 1.0)) < 1e-6,
     }
-pathlib.Path("results/arm_check.json").write_text(json.dumps(out, indent=1) + "\n")
+pathlib.Path("results/checks/arm_check.json").write_text(json.dumps(out, indent=1) + "\n")
 print(json.dumps(out, indent=1))
 PY
 rm -rf checkpoints/check-cka_mid checkpoints/check-mse

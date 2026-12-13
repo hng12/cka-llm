@@ -2,10 +2,10 @@
 # Short GPU smoke tests of every arm and of the run machinery, before any
 # expensive run (experimental plan, section 12). Run in a GPU job:
 #   sbatch --job-name=smoke slurm/gpu.sbatch bash scripts/gpu_smoke.sh
-# Writes results/smoke/summary.json and results/determinism.json; deletes the
+# Writes results/checks/smoke.json and results/checks/determinism.json; deletes the
 # smoke checkpoints afterwards except smoke-autoeval (its OLMES job reads it).
 set -eo pipefail
-out=results/smoke
+out=results/checks
 mkdir -p "$out"
 common=(loggers=[] checkpoint.snapshot_every_epochs=0.02 diagnostics.grad_norms_every=2 train.max_steps=6)
 
@@ -55,12 +55,12 @@ summary["resume_after_signal"] = {
     "stopped_at": [x["event"] for x in rows("smoke-signal") if "event" in x],
     "max_abs_diff": {k: max(abs(ref[s][k] - sig[s][k]) for s in ref) for k in ("train/ce", "train/cka", "lr")}}
 summary["autoeval_jobs"] = [json.loads(l) for l in (root / "smoke-autoeval" / "evals.jsonl").read_text().splitlines()]
-pathlib.Path("results/smoke/summary.json").write_text(json.dumps(summary, indent=1) + "\n")
+pathlib.Path("results/checks/smoke.json").write_text(json.dumps(summary, indent=1) + "\n")
 print(json.dumps(summary, indent=1))
 PY
 
 # 4. Determinism, lambda = 0 vs SFT, zero-at-init and CKA precision on the real model.
-python scripts/check_determinism.py --out results/determinism.json
+python scripts/check_determinism.py --out results/checks/determinism.json
 
 for m in sft mse cka cka_mid cka_ema ref signal; do rm -rf checkpoints/smoke-$m; done
 echo "smoke tests passed"

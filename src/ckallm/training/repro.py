@@ -19,7 +19,7 @@ Determinism (`determinism:` in a train config):
                         workspace (CUBLAS_WORKSPACE_CONFIG) and cuDNN
     warn_only: true     ops without a deterministic implementation warn instead of failing
 Operations that stay nondeterministic, and the speed cost, are measured by
-scripts/check_determinism.py and recorded in results/determinism.json.
+scripts/check_determinism.py and recorded in results/checks/determinism.json.
 """
 
 import hashlib

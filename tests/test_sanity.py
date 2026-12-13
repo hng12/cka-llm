@@ -3,7 +3,7 @@ plus the trainer features the experiment relies on (snapshots, dev/test
 evaluation, gradient-norm diagnostics, automatic evaluation, time-limit exit).
 
 The real-model (GPU, bf16) counterparts of checks 1, 4 and 8 are
-scripts/check_determinism.py -> results/determinism.json.
+scripts/check_determinism.py -> results/checks/determinism.json.
 """
 
 import json

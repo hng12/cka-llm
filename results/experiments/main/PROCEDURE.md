@@ -93,17 +93,17 @@ accelerate 1.6 (which resolves DeepSpeed's `"gradient_clipping": "auto"` to 1.0)
   same tokens and batches; padding is excluded; CKA is stable (outliers, bf16 inputs,
   flat spectra, autocast); loss scale is independent of the number of layers;
   time-limit stop + resume restores optimizer, scheduler, RNG, weighting and EMA state.
-* GPU smoke tests of every arm on the real model (`results/smoke/summary.json`): train,
+* GPU smoke tests of every arm on the real model (`results/checks/smoke.json`): train,
   evaluate (dev/test, C4), snapshot, export; anchors exactly 0 at step 1; SIGUSR1 →
   checkpoint → exit 75 → resume; snapshots submit their OLMES jobs from the compute node.
-* GPU numerics (`results/determinism.json`): λ = 0 vs SFT identical losses; anchors at
+* GPU numerics (`results/checks/determinism.json`): λ = 0 vs SFT identical losses; anchors at
   step 0: value 0, gradient norm ≤ 8e-8 (CE: 1.4); CKA error ≤ 9e-7 (TF32); deterministic
   kernels (warn-only) cost 11% and leave one nondeterministic op (memory-efficient attention
   backward); strict mode (`warn_only: false`) makes runs bit-for-bit reproducible at +60% time
   per step (2.48 vs 1.56 s, smoke setting). With strict kernels, repeated runs and runs stopped
   by SIGUSR1 and resumed match an uninterrupted run exactly (losses, gradient norms and final
   weights: max difference 0.0, CKA and CKA-EMA, gradient diagnostics on;
-  `results/resume_check.json`). The main runs use the default kernels: their run-to-run
+  `results/checks/resume_check.json`). The main runs use the default kernels: their run-to-run
   noise is part of the seed variance.
 
 ## 6. Calibration of λ
@@ -236,6 +236,6 @@ learning–retention curves, and give every arm its own best settings.
   number of tuning runs; GPU-hours per arm are reported (an anchored run costs ~1.3× an SFT run
   for the frozen teacher's forward pass).
 * **Before launch.** CKA-mid and MSE had not trained in this experiment: a 30-step check of
-  each on the real data and weights (`scripts/jobs/check_arms.sh`, `results/arm_check.json`)
+  each on the real data and weights (`scripts/jobs/check_arms.sh`, `results/checks/arm_check.json`)
   gates their 14 runs. Snapshot weights are deleted by the keeper once evaluated (disk).
 

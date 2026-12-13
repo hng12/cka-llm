@@ -303,4 +303,4 @@ python scripts/compare_olmes.py              # regenerates results/olmes/summary
 Raw results are in `results/olmes/<model>/<suite>/`: `metrics.json`,
 per-task metrics and `run_info.json` (GPU, job ID, timing). Per-instance
 predictions are kept on disk but not committed. The RTX 5000 Ada generative
-results used in §4.2 are in `results/olmes_rtx5000_autobatch/`.
+results used in §4.2 are in `results/checks/olmes_rtx5000_autobatch/`.

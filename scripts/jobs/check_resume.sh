@@ -4,8 +4,8 @@
 #   sbatch --job-name=check-resume slurm/gpu.sbatch bash scripts/jobs/check_resume.sh
 # Two uninterrupted runs must match bit for bit; a run stopped by SIGUSR1 and
 # resumed must match them too. Also times strict vs default kernels.
-# -> results/resume_check.json
-if [ -f results/resume_check.json ] && [ -z "$FORCE" ]; then echo "results/resume_check.json exists (set FORCE=1 to redo)"; exit 0; fi
+# -> results/checks/resume_check.json
+if [ -f results/checks/resume_check.json ] && [ -z "$FORCE" ]; then echo "results/checks/resume_check.json exists (set FORCE=1 to redo)"; exit 0; fi
 set -eo pipefail
 strict=(loggers=[] train.max_steps=12 checkpoint.every=0 determinism.algorithms=true determinism.warn_only=false diagnostics.grad_norms_every=3)
 fast=(loggers=[] train.max_steps=12 checkpoint.every=0)
@@ -44,7 +44,7 @@ for cfg in ["cka_ema", "cka"]:
         "s_per_step_strict": statistics.mean(r["s_per_step"] for t, r in a.items() if t > 2),
         "s_per_step_default": statistics.mean(r["s_per_step"] for t, r in f.items() if t > 2),
     }
-pathlib.Path("results/resume_check.json").write_text(json.dumps(out, indent=1) + "\n")
+pathlib.Path("results/checks/resume_check.json").write_text(json.dumps(out, indent=1) + "\n")
 print(json.dumps(out, indent=1))
 PY
 rm -rf checkpoints/resume-*

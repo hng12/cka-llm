@@ -24,7 +24,7 @@ resume: true            # continue from the latest checkpoint in the run directo
 build_data: true        # tokenise datasets on first use (else expect scripts/prepare_data.py output)
 precision: bf16         # bf16 autocast with fp32 master weights, or fp32
 tf32: true              # TF32 for float32 matmuls (under bf16 autocast only the CKA Gram products)
-determinism:            # see ckallm/training/repro.py and results/determinism.json
+determinism:            # see ckallm/training/repro.py and results/checks/determinism.json
   algorithms: false     # true: deterministic kernels + cuBLAS workspace (slower)
   warn_only: true
 

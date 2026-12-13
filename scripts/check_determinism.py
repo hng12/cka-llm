@@ -1,6 +1,6 @@
 """GPU checks of reproducibility and numerics on the real model (smoke data).
 
-    python scripts/check_determinism.py --out results/determinism.json
+    python scripts/check_determinism.py --out results/checks/determinism.json
 
 1. Determinism: the CKA config twice with deterministic algorithms on (losses
    must match bit for bit) and once off (how far they drift; speed of each).
@@ -142,7 +142,7 @@ def main():
     p = argparse.ArgumentParser()
     p.add_argument("--steps", type=int, default=4)
     p.add_argument("--student", default="lam-cka-c1-s0", help="adapted run for the CKA precision check")
-    p.add_argument("--out", default="results/determinism.json")
+    p.add_argument("--out", default="results/checks/determinism.json")
     args = p.parse_args()
     t0 = time.time()
 
